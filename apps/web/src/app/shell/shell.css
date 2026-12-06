@@ -37,9 +37,6 @@
 .hero .kpis { grid-template-columns: 1fr 1fr; }
 @media (max-width: 980px) { .hgrid { grid-template-columns: 1fr; } }
 
-/* Авторизация */
-.auth { max-width: 430px; margin: 56px auto; }
-
 /* Служебное */
 .row-between { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; }
 .stack { display: flex; flex-direction: column; gap: 10px; }
