@@ -11,7 +11,7 @@ Web-based CAD system for designing electrical panel schematics.
 apps/
 └─ web/                     # Vite + React 19 SPA
    ├─ src/app/              # роутер, shell (AppShell, ProjectLayout, табы, меню)
-   ├─ src/features/         # object, circuits, panel, simulator, scheme, cables, catalog, report
+   ├─ src/features/         # object, circuits, panel, simulator, scheme, cables, catalog, report, admin
    ├─ src/entities/         # типизированные запросы к таблицам Supabase
    ├─ src/shared/           # lib (supabase, форматтеры), hooks
    └─ src/workers/          # scheme.worker.ts, pdf.worker.ts
@@ -30,7 +30,7 @@ ui_template.html            # исходный HTML-прототип дизай�
 implement_plan.txt          # архитектурный план
 ```
 
-> Миграции SQL — `supabase/migrations/0001…0014`: домен в схеме `core`, каталог в `catalog`,
+> Миграции SQL — `supabase/migrations/0001…0015`: домен в схеме `core`, каталог в `catalog`,
 > биллинг в `billing`, а `public` — API-слой (updatable views + RPC). Сид — `supabase/seed.sql`.
 > После `supabase migration up` перегенерируйте типы: `pnpm db:types`.
 
@@ -96,6 +96,37 @@ Supabase-запросы возвращают пустые наборы.
 - Аудит: триггер `core.audit_project_change` пишет `core.audit_log` на insert/update/delete проекта.
 - Edge Functions в `supabase/functions`: `entitlement-check` — каркас квот (лимиты в `billing.plan_limits`),
   остальные (`render-pdf`, `stripe-webhook`, `catalog-import`, `project-share`) — заглушки 501.
+
+## Админка SaaS
+
+Раздел `/app/admin` — управление сервисом, доступно только платформенному администратору.
+
+| Маршрут | Что делает |
+| --- | --- |
+| `/app/admin/users` | Список пользователей (поиск по email, пагинация), роли в организациях, блокировка входа |
+| `/app/admin/landing` | Статические блоки главной страницы: текст, акцент, публикация, сброс к значению из кода |
+
+Признак администратора — claim `app_metadata.nocturne_role = "admin"`. `app_metadata` меняется только
+через `service_role`, поэтому клиент подделать его не может (`core.is_platform_admin()`):
+
+```sql
+update auth.users
+   set raw_app_meta_data = raw_app_meta_data || '{"nocturne_role": "admin"}'::jsonb
+ where email = 'admin@example.com';
+-- затем пользователь перелогинивается: claim попадает в новый JWT
+```
+
+Доступ к данным идёт через RPC миграции `0015`: `admin_list_users`, `admin_list_orgs`,
+`admin_set_membership`, `admin_remove_membership`, `admin_set_user_blocked`. Это `SECURITY DEFINER`
+функции с проверкой прав (`42501`), поэтому `service_role` в браузер не попадает. Блокировка
+выставляется в `auth.users.banned_until` — GoTrue не пускает такого пользователя при логине.
+
+Статические тексты главной живут в `core.site_blocks` (публичное представление `public.site_blocks`):
+- читать опубликованные блоки может даже `anon` (лендинг открыт без входа), запись — только админ;
+- HTML не хранится: акцент (подсвеченное слово, тег карточки) — отдельное поле, поэтому XSS через
+  контент невозможен;
+- лендинг рендерит дефолты из `apps/web/src/entities/site/defaults.ts`, затем подменяет их данными БД —
+  без Supabase страница остаётся рабочей.
 
 ## Редактор щита (перенос VoltGrid в NOCTURNE)
 

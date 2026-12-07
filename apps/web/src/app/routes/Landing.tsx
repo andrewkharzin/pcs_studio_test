@@ -1,12 +1,29 @@
 import { buildModel, createDemoModel } from '@nocturne/core'
 import { Button, Kpi, KpiRow, Logo, Panel, Tag } from '@nocturne/ui'
 import { Link } from 'react-router-dom'
+import type { SiteBlock } from '@/entities/site/defaults'
+import { useSiteBlocks } from '@/entities/site/useSiteBlocks'
 import { formatArea, formatKw, formatMeters } from '@/shared/lib/format'
 
 const demo = createDemoModel('landing')
 const derived = buildModel(demo)
 
+/** Слоты карточек «каркаса»: тексты правятся в админке (core.site_blocks) */
+const FRAMEWORK_CARDS = ['landing.framework.core', 'landing.framework.ui', 'landing.framework.schema'] as const
+
 export function Landing() {
+  const site = useSiteBlocks()
+
+  const eyebrow = site.get('landing.hero.eyebrow')
+  const title = site.get('landing.hero.title')
+  const lead = site.get('landing.hero.lead')
+  const ctaPrimary = site.get('landing.hero.cta.primary')
+  const ctaSecondary = site.get('landing.hero.cta.secondary')
+  const frameworkPanel = site.get('landing.framework.panel')
+  const cards = FRAMEWORK_CARDS.map((slug) => site.get(slug)).filter(
+    (block): block is SiteBlock => block !== undefined && block.isPublished,
+  )
+
   return (
     <>
       <div className="amb" aria-hidden="true" />
@@ -32,20 +49,23 @@ export function Landing() {
         <section className="hero">
           <div className="hgrid">
             <div>
-              <span className="eyeb">Модуль студии · Щитовой CAD v3</span>
+              <span className="eyeb">{eyebrow?.body ?? 'Модуль студии · Щитовой CAD v3'}</span>
               <h1 className="dsp" style={{ margin: '14px 0' }}>
-                Объект, щит и <span className="or">проводники</span>
+                {title?.body ?? 'Объект, щит и'}
+                {title?.accent ? (
+                  <>
+                    {' '}
+                    <span className="or">{title.accent}</span>
+                  </>
+                ) : null}
               </h1>
-              <p className="lead">
-                Этажи, помещения и потребители дают модель нагрузок. Группы, аппараты и кабель считаются автоматически,
-                монтаж на DIN-рейках виден до последнего НШВИ, защиты проверяются симулятором.
-              </p>
+              <p className="lead">{lead?.body}</p>
               <div className="acts" style={{ marginTop: 20 }}>
                 <Link to="/app">
-                  <Button>Открыть студию</Button>
+                  <Button>{ctaPrimary?.body ?? 'Открыть студию'}</Button>
                 </Link>
                 <Link to="/login">
-                  <Button variant="ghost">Войти</Button>
+                  <Button variant="ghost">{ctaSecondary?.body ?? 'Войти'}</Button>
                 </Link>
               </div>
             </div>
@@ -61,30 +81,23 @@ export function Landing() {
         <div className="hazard" />
 
         <section className="pad">
-          <Panel title="Что внутри каркаса" subtitle="структура по implement_plan.txt">
-            <div className="grid3">
-              <div>
-                <Tag tone="info">@nocturne/core</Tag>
-                <p className="sm" style={{ marginTop: 8 }}>
-                  Чистое расчётное ядро: подбор автоматов, ΔU, баланс фаз, симулятор, SVG-однолинейка. Общее для
-                  браузера, воркера и Edge Functions.
-                </p>
+          {frameworkPanel?.isPublished !== false && cards.length > 0 && (
+            <Panel
+              title={frameworkPanel?.body ?? 'Что внутри каркаса'}
+              subtitle={frameworkPanel?.accent ?? undefined}
+            >
+              <div className="grid3">
+                {cards.map((card) => (
+                  <div key={card.slug}>
+                    {card.accent !== null && card.accent !== '' && <Tag tone="info">{card.accent}</Tag>}
+                    <p className="sm" style={{ marginTop: 8 }}>
+                      {card.body}
+                    </p>
+                  </div>
+                ))}
               </div>
-              <div>
-                <Tag tone="info">@nocturne/ui</Tag>
-                <p className="sm" style={{ marginTop: 8 }}>
-                  Дизайн-токены и компоненты студии: палитра из ui_template.html, панели, KPI, теги, подсказки,
-                  тема шапки и меню.
-                </p>
-              </div>
-              <div>
-                <Tag tone="info">@nocturne/schema</Tag>
-                <p className="sm" style={{ marginTop: 8 }}>
-                  Zod-схемы ввода и типы БД для supabase-js. Миграции подключаются отдельным этапом.
-                </p>
-              </div>
-            </div>
-          </Panel>
+            </Panel>
+          )}
         </section>
       </main>
     </>

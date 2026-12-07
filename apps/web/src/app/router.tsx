@@ -20,6 +20,15 @@ export const router = createBrowserRouter([
     children: [
       { index: true, element: <ProjectsList /> },
       {
+        path: 'admin',
+        lazy: () => import('@/features/admin/route'),
+        children: [
+          { index: true, element: <Navigate to="users" replace /> },
+          { path: 'users', lazy: () => import('@/features/admin/users/route') },
+          { path: 'landing', lazy: () => import('@/features/admin/landing/route') },
+        ],
+      },
+      {
         path: 'p/:projectId',
         element: <ProjectLayout />,
         children: [

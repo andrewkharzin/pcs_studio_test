@@ -2,6 +2,7 @@ import { Button, Hint, Logo } from '@nocturne/ui'
 import { useId, useState, type FormEvent } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { isSupabaseConfigured, supabase } from '@/shared/lib/supabase'
+import { LoginBackdrop } from './LoginBackdrop'
 import './login.css'
 
 const AUTH_ERRORS: Array<[RegExp, string]> = [
@@ -58,9 +59,10 @@ export function Login() {
   return (
     <div className="auth-screen">
       <div className="auth-bg" aria-hidden="true">
-        <img src="/background.png" alt="" fetchPriority="high" decoding="async" />
+        <img src="/background_wepb.webp" alt="" fetchPriority="high" decoding="async" />
         <span className="auth-bg__veil" />
         <span className="auth-bg__grid" />
+        <LoginBackdrop />
       </div>
 
       <header className="auth-top">

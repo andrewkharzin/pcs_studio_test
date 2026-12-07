@@ -1,8 +1,11 @@
 import { Logo, Pill } from '@nocturne/ui'
 import { NavLink, Outlet } from 'react-router-dom'
+import { usePlatformAdmin } from '@/features/admin/usePlatformAdmin'
 import { isSupabaseConfigured } from '@/shared/lib/supabase'
 
 export function AppShell() {
+  const gate = usePlatformAdmin()
+
   return (
     <>
       <div className="amb" aria-hidden="true" />
@@ -19,6 +22,11 @@ export function AppShell() {
             <NavLink to="/" className="tab">
               Лендинг
             </NavLink>
+            {gate === 'admin' && (
+              <NavLink to="/app/admin" className={({ isActive }) => `tab${isActive ? ' on' : ''}`}>
+                Админка
+              </NavLink>
+            )}
           </nav>
           <div className="hact">
             <Pill tone={isSupabaseConfigured ? 'ok' : 'warn'}>

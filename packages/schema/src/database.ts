@@ -173,6 +173,40 @@ export type ProjectRevisionRow = {
   created_at: string
 }
 
+export type SiteBlockRow = {
+  slug: string
+  section: string
+  label: string
+  body: string
+  accent: string | null
+  position: number
+  is_published: boolean
+  updated_by: string | null
+  updated_at: string
+}
+
+/** Строка RPC admin_list_users: пользователь SaaS и его организации */
+export type AdminUserRow = {
+  user_id: string
+  email: string
+  created_at: string
+  last_sign_in_at: string | null
+  is_confirmed: boolean
+  banned_until: string | null
+  orgs: Json
+}
+
+/** Строка RPC admin_list_orgs */
+export type AdminOrgRow = {
+  org_id: string
+  name: string
+  slug: string
+  plan: string
+  seats: number
+  members: number
+  created_at: string
+}
+
 export type Database = {
   public: {
     Tables: {
@@ -187,6 +221,7 @@ export type Database = {
       subscriptions: DbTable<SubscriptionRow>
       usage_counters: DbTable<UsageCounterRow>
       plan_limits: DbTable<PlanLimitRow>
+      site_blocks: DbTable<SiteBlockRow>
     }
     Views: { [key in never]: never }
     Functions: {
@@ -215,6 +250,44 @@ export type Database = {
           p_patches: Json
         }
         Returns: number
+      }
+      is_platform_admin: {
+        Args: Record<string, never>
+        Returns: boolean
+      }
+      admin_list_users: {
+        Args: {
+          p_search?: string | null
+          p_limit?: number
+          p_offset?: number
+        }
+        Returns: AdminUserRow[]
+      }
+      admin_list_orgs: {
+        Args: Record<string, never>
+        Returns: AdminOrgRow[]
+      }
+      admin_set_membership: {
+        Args: {
+          p_org: string
+          p_user: string
+          p_role: string
+        }
+        Returns: undefined
+      }
+      admin_remove_membership: {
+        Args: {
+          p_org: string
+          p_user: string
+        }
+        Returns: undefined
+      }
+      admin_set_user_blocked: {
+        Args: {
+          p_user: string
+          p_blocked: boolean
+        }
+        Returns: undefined
       }
     }
     Enums: { [key in never]: never }
