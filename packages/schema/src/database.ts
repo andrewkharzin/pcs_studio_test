@@ -264,6 +264,135 @@ export type ProjectAccessRow = {
   revision: number
 }
 
+/** Канонический каталог (feat02): справочник категорий и нормализованные компоненты */
+export type ComponentStatus = 'draft' | 'pending' | 'approved' | 'rejected' | 'archived'
+export type ComponentSource = 'canonical' | 'user'
+export type ImportBatchStatus = 'queued' | 'running' | 'imported' | 'published' | 'failed'
+
+export type CatalogCategoryRow = {
+  code: string
+  title: string
+  kind: string
+  sort: number
+  is_active: boolean
+}
+
+export type CanonicalComponentRow = {
+  id: string
+  sku: string
+  manufacturer: string | null
+  brand_code: string | null
+  category: string
+  name: string
+  rated_current_a: number | null
+  rated_voltage_v: number | null
+  breaking_capacity_ka: number | null
+  width_modules: number | null
+  poles: number | null
+  diff_ma: number | null
+  curve: string | null
+  price: number
+  currency: string
+  is_active: boolean
+  source_batch: string | null
+  raw_data: Json
+  attrs: Json
+  created_by: string | null
+  created_at: string
+  updated_at: string
+}
+
+export type ManufacturerMappingRow = {
+  id: string
+  brand_code: string
+  name: string
+  fields: Json
+  units: Json
+  options: Json
+  is_active: boolean
+  version: number
+  created_by: string | null
+  created_at: string
+  updated_at: string
+}
+
+export type ImportBatchRow = {
+  id: string
+  brand_code: string | null
+  mapping_id: string | null
+  file_name: string | null
+  status: ImportBatchStatus
+  rows_total: number
+  rows_imported: number
+  rows_skipped: number
+  rows_invalid: number
+  report: Json
+  requested_by: string | null
+  created_at: string
+  finished_at: string | null
+}
+
+export type UserComponentRow = {
+  id: string
+  org_id: string
+  base_component_id: string | null
+  sku: string
+  name: string
+  category: string
+  manufacturer: string | null
+  rated_current_a: number | null
+  rated_voltage_v: number | null
+  breaking_capacity_ka: number | null
+  width_modules: number | null
+  poles: number | null
+  diff_ma: number | null
+  price: number
+  currency: string
+  custom_data: Json
+  status: ComponentStatus
+  problems: Json
+  share_requested: boolean
+  moderated_by: string | null
+  moderated_at: string | null
+  moderation_note: string | null
+  created_by: string | null
+  created_at: string
+  updated_at: string
+}
+
+/** Строка RPC catalog_effective_components: эталон + оверрайды организации */
+export type EffectiveComponentRow = {
+  id: string
+  source: ComponentSource
+  base_id: string | null
+  sku: string
+  name: string
+  manufacturer: string | null
+  category: string
+  rated_current_a: number | null
+  rated_voltage_v: number | null
+  breaking_capacity_ka: number | null
+  width_modules: number | null
+  poles: number | null
+  diff_ma: number | null
+  price: number
+  currency: string
+  status: string
+  is_verified: boolean
+  problems: Json
+  updated_at: string
+}
+
+/** Строка RPC catalog_issues: компонент эталона, не прошедший валидацию */
+export type CatalogIssueRow = {
+  id: string
+  sku: string
+  name: string
+  category: string
+  problems: Json
+}
+
+
 
 /** Строка RPC admin_list_users: пользователь SaaS и его организации */
 export type AdminUserRow = {
@@ -306,6 +435,11 @@ export type Database = {
       project_proposals: DbTable<ProjectProposalRow>
       project_comments: DbTable<ProjectCommentRow>
       project_events: DbTable<ProjectEventRow>
+      catalog_categories: DbTable<CatalogCategoryRow>
+      canonical_components: DbTable<CanonicalComponentRow>
+      catalog_user_components: DbTable<UserComponentRow>
+      catalog_mappings: DbTable<ManufacturerMappingRow>
+      catalog_import_batches: DbTable<ImportBatchRow>
     }
     Views: { [key in never]: never }
     Functions: {
@@ -432,6 +566,81 @@ export type Database = {
       project_events_list: {
         Args: { p_project: string; p_limit?: number; p_offset?: number }
         Returns: ProjectEventRow[]
+      }
+      catalog_effective_components: {
+        Args: {
+          p_org: string
+          p_category?: string | null
+          p_search?: string | null
+          p_limit?: number
+          p_offset?: number
+        }
+        Returns: EffectiveComponentRow[]
+      }
+      catalog_submit_user_component: {
+        Args: {
+          p_org: string
+          p_component?: string | null
+          p_sku?: string | null
+          p_name?: string | null
+          p_category?: string | null
+          p_manufacturer?: string | null
+          p_base?: string | null
+          p_current?: number | null
+          p_voltage?: number | null
+          p_ka?: number | null
+          p_width?: number | null
+          p_poles?: number | null
+          p_diff?: number | null
+          p_price?: number
+          p_currency?: string
+          p_custom?: Json
+          p_share?: boolean
+        }
+        Returns: string
+      }
+      catalog_delete_user_component: {
+        Args: { p_component: string }
+        Returns: undefined
+      }
+      catalog_moderate_user_component: {
+        Args: { p_component: string; p_decision: string; p_note?: string | null; p_publish?: boolean }
+        Returns: string
+      }
+      catalog_save_mapping: {
+        Args: {
+          p_brand: string
+          p_name: string
+          p_fields: Json
+          p_units?: Json
+          p_options?: Json
+          p_id?: string | null
+        }
+        Returns: string
+      }
+      catalog_delete_mapping: {
+        Args: { p_id: string }
+        Returns: undefined
+      }
+      catalog_create_import_batch: {
+        Args: { p_brand: string; p_mapping: string; p_file?: string | null }
+        Returns: string
+      }
+      catalog_import_rows: {
+        Args: { p_batch: string; p_rows: Json }
+        Returns: Json
+      }
+      catalog_publish_components: {
+        Args: { p_batch?: string | null; p_ids?: string[] | null }
+        Returns: number
+      }
+      catalog_set_component_active: {
+        Args: { p_id: string; p_active: boolean }
+        Returns: undefined
+      }
+      catalog_issues: {
+        Args: { p_limit?: number }
+        Returns: CatalogIssueRow[]
       }
     }
     Enums: { [key in never]: never }

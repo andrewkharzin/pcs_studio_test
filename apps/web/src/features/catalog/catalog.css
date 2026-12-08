@@ -1,0 +1,30 @@
+/* Номенклатура организации: эффективный каталог и свои компоненты (feat02). */
+
+.cat-toolbar { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-bottom: 12px; }
+.cat-toolbar select,
+.cat-toolbar input[type='search'] { width: auto; min-width: 180px; }
+
+.cat-form {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: 10px;
+}
+.cat-form label { display: grid; gap: 4px; font-size: 10px; letter-spacing: 0.1em; text-transform: uppercase; color: var(--muted); }
+.cat-form input,
+.cat-form select { width: 100%; }
+.cat-form label:first-child { grid-column: 1 / -1; }
+
+.cat-user { display: grid; gap: 2px; min-width: 170px; }
+.cat-user b { font-size: 13px; font-weight: 600; }
+.cat-user span { font-size: 10px; color: var(--muted); font-variant-numeric: tabular-nums; }
+
+.cat-report { display: grid; gap: 6px; max-height: 200px; overflow: auto; margin-top: 10px; }
+.cat-report__row {
+  padding: 7px 10px;
+  border: 1px solid #5a4620;
+  border-radius: 8px;
+  background: rgba(255, 176, 32, 0.08);
+  font-size: 11.5px;
+  line-height: 1.45;
+  color: var(--ink2);
+}

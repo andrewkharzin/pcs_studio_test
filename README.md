@@ -30,7 +30,7 @@ ui_template.html            # исходный HTML-прототип дизай�
 implement_plan.txt          # архитектурный план
 ```
 
-> Миграции SQL — `supabase/migrations/0001…0017`: домен в схеме `core`, каталог в `catalog`,
+> Миграции SQL — `supabase/migrations/0001…0018`: домен в схеме `core`, каталог в `catalog`,
 > биллинг в `billing`, а `public` — API-слой (updatable views + RPC). Сид — `supabase/seed.sql`.
 > После `supabase migration up` перегенерируйте типы: `pnpm db:types`.
 
@@ -82,7 +82,7 @@ Supabase-запросы возвращают пустые наборы.
 | Схема | Содержимое |
 | --- | --- |
 | `core` | `organizations`, `memberships`, `projects`, `floors`, `rooms`, `consumers`, `circuits`, `project_devices`, `project_revisions`, `test_protocols`, `exports`, `share_links`, `audit_log`, `project_collaborators`, `project_proposals`, `project_comments`, `project_events` |
-| `catalog` | `brands`, `skus`, `sku_equivalents` (глобальные + тенантные артикулы) |
+| `catalog` | `brands`, `skus`, `sku_equivalents` (глобальные + тенантные артикулы), `categories`, `canonical_components`, `manufacturer_mappings`, `import_batches`, `user_components` |
 | `billing` | `subscriptions`, `usage_counters`, `plan_limits` |
 | `public` | API-слой PostgREST: `security_invoker`-представления с теми же именами + RPC |
 
@@ -132,6 +132,8 @@ Supabase-запросы возвращают пустые наборы.
 | Маршрут | Что делает |
 | --- | --- |
 | `/app/admin/users` | Список пользователей (поиск по email, пагинация), роли в организациях, блокировка входа |
+| `/app/admin/catalog` | Эталонный каталог: публикация/снятие, очередь брака, маппинги, импорт прайсов |
+| `/app/admin/moderation` | Модерация компонентов организаций, публикация в общую библиотеку |
 | `/app/admin/landing` | Статические блоки главной страницы: текст, акцент, публикация, сброс к значению из кода |
 
 Признак администратора — claim `app_metadata.nocturne_role = "admin"`. `app_metadata` меняется только
@@ -186,6 +188,57 @@ update auth.users
 `projects.layout` (jsonb). Автосохранение — дебаунс 600 мс (`features/project/sync.ts`),
 схема и RLS — `supabase/migrations/0001…0011`, оптимистические ревизии — RPC
 `save_project_snapshot` (история в `core.project_revisions`).
+
+## Канонический каталог и свои компоненты (feat02)
+
+Каталог разделён на два слоя, как требует инженерный SaaS:
+
+| Слой | Таблицы | Кто пишет |
+| --- | --- | --- |
+| Reference (без `org_id`) | `catalog.categories`, `catalog.canonical_components`, `catalog.manufacturer_mappings`, `catalog.import_batches` | только платформенный админ (`core.is_platform_admin`) |
+| Tenant (`org_id`) | `catalog.user_components`, `core.projects`, … | организация, по RLS (`core.has_role` / `core.is_member`) |
+
+**Почему не schema-per-tenant.** PostgREST в Supabase экспонирует фиксированный список схем, миграции и
+бэкапы пришлось бы гонять по каждой схеме, а типобезопасный клиент — генерировать на тенанта.
+Гибрид «reference + `org_id`+RLS» даёт ту же изоляцию (проверено: чужой пользователь видит 0 строк,
+`update` эталона из тенанта затрагивает 0 строк) при обычных миграциях. Схема-на-тенанта уместна,
+если клиентов десятки и требуются отдельные бэкапы/квоты на уровне БД.
+
+### Нормализация и ETL
+- `catalog.canonical_components` — каноническая модель: строгие числа `rated_current_a`,
+  `rated_voltage_v`, `breaking_capacity_ka`, `width_modules`, `poles`, `diff_ma`, `price` + `category`
+  (справочник `catalog.categories`) и **`raw_data` (jsonb)** — исходная строка для аудита.
+- `catalog.convert_unit(value, field, unit)` — приведение к канону: кА↔А, мА↔А, кВ→В,
+  **мм → модули DIN (18 мм)**, дюймы → модули; `catalog.safe_number` понимает запятую и мусор → `NULL`.
+- `catalog.manufacturer_mappings` — правила на производителя: `fields` (канон → колонка файла),
+  `units` (единицы источника), `options` (`default_category`, `category_map`, напр. «УЗО» → `rcd`).
+- `catalog.import_canonical_rows(batch, rows)` — один ETL-движок: применяет маппинг, конвертирует,
+  валидирует, пишет черновики (`is_active = false`) и отчёт по браку; `catalog.publish_components`
+  публикует батч в общий каталог, `catalog.canonical_issues` — очередь брака.
+- Валидатор один на клиент и сервер: `catalog.component_problems` ↔ `@nocturne/core/components`
+  (`componentProblems`) — «невозможные» детали (нулевая ширина, УЗО без уставки, кА = 0) не попадают в расчёт.
+
+### Свои компоненты и модерация
+- `catalog.user_components` повторяет канон + `base_component_id` (ссылка на эталон), `source`,
+  `status` (`draft → pending → approved/rejected/archived`), `problems` (результат валидации),
+  `share_requested` (согласие на общую библиотеку), `custom_data` (jsonb).
+- Запись — только через RPC (`catalog_submit_user_component`, `catalog_delete_user_component`):
+  прямые `insert/update` из клиента заблокированы RLS, поэтому статус модерации подделать нельзя.
+- Слияние для расчётов: `catalog.effective_components(org)` = опубликованный эталон **+ оверрайды
+  организации** (COALESCE: физика эталона, значения пользователя приоритетнее) + собственные позиции.
+  То же правило в ядре — `mergeComponent(base, override)`; `specFromRow` даёт `kind` для панели.
+- Модерация (контур Б): `catalog_moderate_user_component(id, 'approve'|'reject'|'archive', note, publish)`;
+  при `publish` и согласии организации компонент попадает в общую библиотеку (с записью `contributed_by`).
+
+### Интерфейсы
+| Маршрут | Что делает |
+| --- | --- |
+| `/app/admin/catalog` | **Контур А**: эталон с фильтрами и публикацией/снятием, очередь брака, визуальный редактор маппингов, импорт прайса из JSON/CSV + журнал батчей |
+| `/app/admin/moderation` | **Контур Б**: очередь компонентов организаций, «одобрить / одобрить + в общую / отклонить / в архив» |
+| `/app/p/:id/catalog` | Студия: эффективный каталог (эталон + свои) и форма своего компонента с live-валидацией и привязкой к эталону |
+
+Проверки: `tsc`, `oxlint`, `vite build`, тесты ядра (`components.test.ts` — 16 тестов на конверсии,
+слияние и валидацию) плюс SQL-прогон ETL/модерации и RLS-изоляции на живом проекте.
 
 ## Совместная работа, журнал и SDVV
 

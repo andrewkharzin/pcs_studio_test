@@ -7,6 +7,8 @@ import './admin.css'
 
 const TABS: ReadonlyArray<{ to: string; label: string }> = [
   { to: 'users', label: 'Пользователи' },
+  { to: 'catalog', label: 'Каталог' },
+  { to: 'moderation', label: 'Модерация' },
   { to: 'landing', label: 'Главная страница' },
 ]
 
