@@ -56,7 +56,7 @@ export function ProjectsList() {
         const row = await createProject(spec.name, toSnapshot(model))
         if (row === null) {
           setCreateError(
-            'Нет доступной организации: проверьте членство пользователя и RLS, либо задайте VITE_DEFAULT_ORG_ID.',
+            'Не удалось создать проект: организация недоступна и не создалась. Проверьте политики organizations_insert / projects_insert и квоту тарифа.',
           )
           return
         }

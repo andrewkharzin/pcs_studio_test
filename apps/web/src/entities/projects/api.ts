@@ -68,15 +68,41 @@ export async function fetchPrimaryOrgId(): Promise<string | null> {
   if (!isSupabaseConfigured) return null
   const configured = import.meta.env.VITE_DEFAULT_ORG_ID
   if (typeof configured === 'string' && configured.length > 0) return configured
-  const { data, error } = await supabase.from('organizations').select('id').limit(1).maybeSingle()
+  const { data, error } = await supabase
+    .from('organizations')
+    .select('id')
+    .order('created_at', { ascending: true })
+    .limit(1)
+    .maybeSingle()
   if (error) return null
   return data?.id ?? null
 }
 
-/** Создаёт проект в БД; без организации возвращает null (локальный черновик). */
+/** Имя личной организации по домену почты: name@company.ru → «Организация company» */
+function orgNameFromEmail(email: string | undefined): string {
+  const domain = email?.split('@')[1]?.split('.')[0]
+  return domain !== undefined && domain.length > 0 ? `Организация ${domain}` : 'Моя организация'
+}
+
+/**
+ * Онбординг «с нуля»: у нового пользователя ещё нет ни одной организации.
+ * Создаём её — AFTER-триггер core.bootstrap_organization выдаёт создателю роль
+ * owner и заводит подписку, поэтому проект сразу проходит политику projects_insert.
+ * RLS organizations_insert разрешает вставку авторизованному пользователю.
+ */
+async function provisionOrganization(): Promise<string | null> {
+  const { data: userData } = await supabase.auth.getUser()
+  const name = orgNameFromEmail(userData.user?.email ?? undefined)
+  const slug = `org-${crypto.randomUUID().slice(0, 8)}`
+  const { data, error } = await supabase.from('organizations').insert({ name, slug }).select('id').maybeSingle()
+  if (error !== null || data === null) return null
+  return data.id
+}
+
+/** Создаёт проект в БД; без Supabase возвращает null (локальный черновик). */
 export async function createProject(name: string, snapshot: ProjectSnapshot): Promise<ProjectRow | null> {
   if (!isSupabaseConfigured) return null
-  const orgId = await fetchPrimaryOrgId()
+  const orgId = (await fetchPrimaryOrgId()) ?? (await provisionOrganization())
   if (orgId === null) return null
   const { data, error } = await supabase
     .from('projects')

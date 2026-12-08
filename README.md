@@ -30,7 +30,7 @@ ui_template.html            # исходный HTML-прототип дизай�
 implement_plan.txt          # архитектурный план
 ```
 
-> Миграции SQL — `supabase/migrations/0001…0015`: домен в схеме `core`, каталог в `catalog`,
+> Миграции SQL — `supabase/migrations/0001…0016`: домен в схеме `core`, каталог в `catalog`,
 > биллинг в `billing`, а `public` — API-слой (updatable views + RPC). Сид — `supabase/seed.sql`.
 > После `supabase migration up` перегенерируйте типы: `pnpm db:types`.
 
@@ -77,7 +77,7 @@ Supabase-запросы возвращают пустые наборы.
 
 ## Supabase
 
-Схемы (миграции `0001…0011`):
+Схемы (миграции `0001…0016`):
 
 | Схема | Содержимое |
 | --- | --- |
@@ -119,6 +119,9 @@ Supabase-запросы возвращают пустые наборы.
 - Хранение: `projects.layout` версии 2 — `{ version: 2, panel, devices, structure: { floors, rooms, consumers, circuits } }`.
   Разбор терпимый (`packages/schema/src/layout.ts`), проект версии 1 открывается без структуры и не ломается.
 - Группы и аппараты: «Объект → Сгенерировать группы из объекта», затем «Щит → Авто-компоновка DIN».
+- Онбординг: если у пользователя ещё нет организации, первый «Новый объект» создаёт её сам
+  (`organizations_insert` + триггер `core.bootstrap_organization` выдаёт `owner` и подписку) —
+  отдельный шаг «заведите организацию» не нужен.
 - Локальный режим: объект живёт в сторе до перезагрузки страницы; с настроенным Supabase сохраняется
   в БД с проверкой ревизии (`save_project_snapshot`).
 
