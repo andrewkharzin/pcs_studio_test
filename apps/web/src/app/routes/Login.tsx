@@ -1,6 +1,7 @@
 import { Button, Hint, Logo } from '@nocturne/ui'
-import { useId, useState, type FormEvent } from 'react'
-import { Link, useNavigate } from 'react-router-dom'
+import { useEffect, useId, useState, type FormEvent } from 'react'
+import { Link, useLocation, useNavigate } from 'react-router-dom'
+import { useAuth } from '@/features/auth/authStore'
 import { isSupabaseConfigured, supabase } from '@/shared/lib/supabase'
 import { LoginBackdrop } from './LoginBackdrop'
 import './login.css'
@@ -19,14 +20,38 @@ function describeAuthError(message: string): string {
   return message
 }
 
+/**
+ * Адрес возврата после входа передаёт RequireAuth в state.from.
+ * Принимаем только внутренние пути — внешние редиректы и `//host` отбрасываем.
+ */
+function readRedirectTarget(state: unknown): string {
+  if (typeof state === 'object' && state !== null && 'from' in state) {
+    const from = (state as { from?: unknown }).from
+    if (typeof from === 'string' && from.startsWith('/') && !from.startsWith('//') && !from.startsWith('/login')) {
+      return from
+    }
+  }
+  return '/app'
+}
+
 export function Login() {
   const navigate = useNavigate()
+  const location = useLocation()
+  const authenticate = useAuth((s) => s.syncSession)
+  const status = useAuth((s) => s.status)
   const errorId = useId()
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [showPassword, setShowPassword] = useState(false)
   const [message, setMessage] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
+
+  const redirectTo = readRedirectTarget(location.state)
+
+  // Уже авторизованного пользователя не держим на форме входа.
+  useEffect(() => {
+    if (status === 'authed') navigate(redirectTo, { replace: true })
+  }, [status, redirectTo, navigate])
 
   async function onSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -43,12 +68,18 @@ export function Login() {
     }
     setBusy(true)
     try {
-      const { error } = await supabase.auth.signInWithPassword({ email: mail, password })
-      if (error) {
+      const { data, error } = await supabase.auth.signInWithPassword({ email: mail, password })
+      if (error !== null) {
         setMessage(describeAuthError(error.message))
         return
       }
-      navigate('/app', { replace: true })
+      if (data.session === null) {
+        setMessage('Вход выполнен, но сессия не создана — подтвердите email и повторите.')
+        return
+      }
+      // Синхронизируем стор синхронно: RequireAuth увидит 'authed' без гонки с onAuthStateChange.
+      authenticate(data.session)
+      navigate(redirectTo, { replace: true })
     } catch {
       setMessage('Не удалось выполнить вход. Проверьте подключение и повторите.')
     } finally {
@@ -218,9 +249,13 @@ export function Login() {
 
           <footer className="auth-card__foot">
             <span className="xs">Забыли пароль или нет доступа — обратитесь к администратору организации.</span>
-            <Link to="/app" className="sm">
-              Продолжить в локальном режиме →
-            </Link>
+            {isSupabaseConfigured ? (
+              <span className="xs">Сессия хранится в этом браузере до выхода из аккаунта.</span>
+            ) : (
+              <Link to="/app" className="sm">
+                Продолжить в локальном режиме →
+              </Link>
+            )}
           </footer>
         </section>
       </main>

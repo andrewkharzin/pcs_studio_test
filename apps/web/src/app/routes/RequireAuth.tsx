@@ -1,31 +1,34 @@
 import type { ReactNode } from 'react'
-import { useEffect, useState } from 'react'
-import { Navigate } from 'react-router-dom'
-import { isSupabaseConfigured, supabase } from '@/shared/lib/supabase'
+import { Navigate, useLocation } from 'react-router-dom'
+import { useAuth } from '@/features/auth/authStore'
+import { isSupabaseConfigured } from '@/shared/lib/supabase'
 
-type AuthState = 'loading' | 'authed' | 'anon'
-
+/**
+ * Гейт приватных маршрутов.
+ *
+ * Статус берётся из общего стора сессии (initAuth подписан на onAuthStateChange),
+ * поэтому выход в другой вкладке или истёкший токен сразу выкидывают на /login.
+ * В локальном режиме без Supabase студия открыта, как и раньше.
+ */
 export function RequireAuth({ children }: { children: ReactNode }) {
-  const [state, setState] = useState<AuthState>(isSupabaseConfigured ? 'loading' : 'authed')
+  const status = useAuth((s) => s.status)
+  const location = useLocation()
 
-  useEffect(() => {
-    if (!isSupabaseConfigured) return
-    let cancelled = false
-    void supabase.auth.getSession().then(({ data }) => {
-      if (!cancelled) setState(data.session ? 'authed' : 'anon')
-    })
-    return () => {
-      cancelled = true
-    }
-  }, [])
+  if (!isSupabaseConfigured) return <>{children}</>
 
-  if (state === 'loading') {
+  if (status === 'loading') {
     return (
-      <div className="wrap pad">
-        <p className="sm">Проверка сессии…</p>
+      <div className="auth-gate" role="status" aria-live="polite">
+        <span className="auth-gate__ring" aria-hidden="true" />
+        <p className="sm">Проверяем сессию…</p>
       </div>
     )
   }
-  if (state === 'anon') return <Navigate to="/login" replace />
+
+  if (status === 'anon') {
+    // Возвращаем пользователя на исходный адрес после успешного входа.
+    return <Navigate to="/login" replace state={{ from: `${location.pathname}${location.search}` }} />
+  }
+
   return <>{children}</>
 }

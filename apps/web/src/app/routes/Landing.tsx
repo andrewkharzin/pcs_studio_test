@@ -1,8 +1,10 @@
 import { buildModel, createDemoModel } from '@nocturne/core'
 import { Button, Kpi, KpiRow, Logo, Panel, Tag } from '@nocturne/ui'
 import { Link } from 'react-router-dom'
+import { ProfileMenu } from '@/app/shell/ProfileMenu'
 import type { SiteBlock } from '@/entities/site/defaults'
 import { useSiteBlocks } from '@/entities/site/useSiteBlocks'
+import { useAuth } from '@/features/auth/authStore'
 import { formatArea, formatKw, formatMeters } from '@/shared/lib/format'
 
 const demo = createDemoModel('landing')
@@ -13,6 +15,8 @@ const FRAMEWORK_CARDS = ['landing.framework.core', 'landing.framework.ui', 'land
 
 export function Landing() {
   const site = useSiteBlocks()
+  const status = useAuth((s) => s.status)
+  const viewer = useAuth((s) => s.viewer)
 
   const eyebrow = site.get('landing.hero.eyebrow')
   const title = site.get('landing.hero.title')
@@ -35,12 +39,15 @@ export function Landing() {
             <Link to="/app" className="tab on">
               Студия
             </Link>
-            <Link to="/login" className="tab">
-              Вход
-            </Link>
+            {status !== 'authed' && (
+              <Link to="/login" className="tab">
+                Вход
+              </Link>
+            )}
           </nav>
           <div className="hact">
             <Tag tone="or">v3 · SaaS</Tag>
+            {status === 'authed' && viewer !== null && <ProfileMenu viewer={viewer} />}
           </div>
         </div>
       </header>

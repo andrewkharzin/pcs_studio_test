@@ -9,6 +9,11 @@
 .nav .num { font-family: var(--font-display); font-size: 9px; line-height: 1; color: var(--muted); border: 1px solid var(--line); border-radius: 4px; padding: 2px 4px; }
 .nav .tab.on .num { color: var(--or2); border-color: rgba(255, 107, 44, 0.45); }
 .hact { display: flex; gap: 9px; align-items: center; flex: none; }
+/* Нижняя грань шапки: тонкая оранжевая подсветка по центру — как «шина» в прототипе */
+.hd::after { content: ''; position: absolute; inset-inline: 0; bottom: -1px; height: 1px; pointer-events: none; background: linear-gradient(90deg, transparent, rgba(255, 107, 44, 0.55), transparent); }
+.hd__brand { display: inline-flex; align-items: center; flex: none; }
+.hd__brand .logo svg { transition: 0.3s var(--e); }
+.hd__brand:hover .logo svg { color: var(--or2); filter: drop-shadow(0 0 10px rgba(255, 107, 44, 0.45)); }
 .ib { width: 34px; height: 34px; flex: none; border: 1px solid var(--line); border-radius: 10px; display: grid; place-items: center; color: var(--ink2); transition: 0.25s var(--e); }
 .ib:hover { border-color: var(--or); color: var(--or); background: var(--card2); }
 .hd-sub { border-top: 1px solid var(--line2); background: rgba(18, 20, 23, 0.7); }
@@ -25,6 +30,52 @@
 .drop button kbd { margin-left: auto; font-family: var(--font-display); font-size: 10px; color: var(--muted); border: 1px solid var(--line); border-radius: 5px; padding: 1px 5px; }
 .drop hr { border: 0; border-top: 1px solid var(--line2); margin: 6px 2px; }
 .app-main { padding-bottom: 40px; }
+
+/* ===== Профильное меню в шапке: аватар + сессия ===== */
+.pm { position: relative; flex: none; }
+.pm-btn { display: flex; align-items: center; gap: 9px; padding: 4px 10px 4px 4px; border: 1px solid var(--line); border-radius: 999px; background: rgba(0, 0, 0, 0.28); transition: 0.25s var(--e); }
+.pm-btn:hover, .pm-btn.open { border-color: rgba(255, 107, 44, 0.55); background: var(--card2); }
+.pm-avwrap { position: relative; display: inline-flex; flex: none; }
+.pm-av { width: 30px; height: 30px; flex: none; overflow: hidden; border-radius: 50%; display: grid; place-items: center; background: linear-gradient(150deg, var(--or2), var(--or)); color: #121417; font-family: var(--font-display); font-size: 11.5px; font-weight: 700; letter-spacing: 0.03em; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.2); }
+.pm-av--lg { width: 42px; height: 42px; font-size: 14px; }
+.pm-av img { width: 100%; height: 100%; object-fit: cover; }
+.pm-dot { position: absolute; right: -1px; bottom: -1px; width: 9px; height: 9px; border-radius: 50%; background: var(--ok); border: 2px solid var(--bg); box-shadow: 0 0 8px rgba(79, 191, 139, 0.9); }
+.pm-meta { display: flex; flex-direction: column; align-items: flex-start; min-width: 0; max-width: 156px; line-height: 1.22; }
+.pm-meta b { max-width: 100%; font-size: 11.5px; font-weight: 600; color: var(--ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pm-meta small { max-width: 100%; font-size: 10px; letter-spacing: 0.04em; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pm-chev { width: 14px; height: 14px; flex: none; color: var(--muted); transition: 0.24s var(--e); }
+.pm-btn.open .pm-chev { transform: rotate(180deg); color: var(--or2); }
+.pm-drop { position: absolute; top: calc(100% + 10px); right: 0; z-index: 150; width: 274px; padding: 10px; background: var(--card); border: 1px solid var(--line); border-radius: 14px; box-shadow: var(--sh); animation: pm-in 0.18s var(--e); }
+@keyframes pm-in { from { opacity: 0; transform: translateY(-6px) scale(0.985); } to { opacity: 1; transform: none; } }
+.pm-head { display: flex; align-items: center; gap: 10px; padding: 2px 2px 9px; }
+.pm-head__txt { min-width: 0; }
+.pm-head__txt b { display: block; font-size: 13px; font-weight: 600; color: var(--ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pm-head__txt small { display: block; font-size: 11px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pm-chips { display: flex; flex-wrap: wrap; gap: 6px; padding: 0 2px 4px; }
+.pm-chip { max-width: 100%; padding: 3px 8px; border: 1px solid var(--line); border-radius: 999px; font-size: 10px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: var(--ink2); background: rgba(0, 0, 0, 0.25); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pm-chip--role { color: var(--or2); border-color: rgba(255, 107, 44, 0.4); background: rgba(255, 107, 44, 0.1); }
+.pm-drop hr { border: 0; border-top: 1px solid var(--line2); margin: 7px 2px; }
+.pm-drop button[role='menuitem'] { display: flex; width: 100%; align-items: center; gap: 9px; padding: 8px 10px; border-radius: 8px; font-size: 12.5px; color: var(--ink2); text-align: left; transition: 0.16s; }
+.pm-drop button[role='menuitem'] svg { width: 15px; height: 15px; flex: none; }
+.pm-drop button[role='menuitem']:hover { background: var(--card2); color: var(--ink); }
+.pm-drop button[role='menuitem'].pm-exit { color: var(--err); }
+.pm-drop button[role='menuitem'].pm-exit:hover { background: rgba(255, 90, 70, 0.12); color: var(--err); }
+.pm-drop button[role='menuitem']:disabled { opacity: 0.55; pointer-events: none; }
+@media (max-width: 760px) {
+  .pm-meta { display: none; }
+  .pm-btn { padding: 4px; }
+  .pm-drop { width: min(274px, calc(100vw - 28px)); }
+  .hact .pill { display: none; }
+}
+
+/* Гейт сессии: ожидание проверки токена */
+.auth-gate { min-height: 56vh; display: grid; justify-items: center; align-content: center; gap: 14px; }
+.auth-gate__ring { width: 34px; height: 34px; border-radius: 50%; border: 2px solid var(--line); border-top-color: var(--or); animation: gate-spin 0.9s linear infinite; }
+@keyframes gate-spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) {
+  .auth-gate__ring { animation-duration: 3s; }
+  .pm-drop { animation: none; }
+}
 
 /* Панель проекта */
 .pbar { position: sticky; top: 66px; z-index: 110; background: rgba(13, 15, 17, 0.94); backdrop-filter: blur(14px); border-bottom: 1px solid var(--line); }

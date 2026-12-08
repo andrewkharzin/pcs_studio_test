@@ -64,6 +64,14 @@ export function fetchIsPlatformAdmin(): Promise<boolean> {
   return request
 }
 
+/**
+ * Сброс кэша прав. Вызывается при смене сессии (вход/выход), иначе после входа
+ * другим пользователем в шапке остаются права предыдущего.
+ */
+export function resetPlatformAdminCache(): void {
+  adminCache = null
+}
+
 function parseRole(value: Json | undefined): OrgRole {
   return typeof value === 'string' && (ORG_ROLES as ReadonlyArray<string>).includes(value)
     ? (value as OrgRole)
