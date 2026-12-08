@@ -1,0 +1,24 @@
+/* Структура объекта: этажи → помещения → потребители */
+
+.obj-floor { border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px 14px; background: rgba(0, 0, 0, 0.18); }
+.obj-floor + .obj-floor { margin-top: 12px; }
+.obj-floor__head { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 10px; }
+.obj-floor__acts { display: flex; align-items: center; gap: 8px; margin-left: auto; }
+input[type='text'].obj-floor__name { flex: 1 1 190px; min-width: 150px; padding: 7px 10px; font-family: var(--font-display); font-size: 14px; font-weight: 600; }
+.obj-del { width: 28px; height: 28px; flex: none; display: grid; place-items: center; border: 1px solid var(--line); border-radius: 8px; color: var(--muted); font-size: 15px; line-height: 1; transition: 0.2s; }
+.obj-del:hover { border-color: var(--err); color: var(--err); background: rgba(255, 90, 70, 0.1); }
+.obj-table { width: 100%; border-collapse: collapse; min-width: 760px; }
+.obj-table th { text-align: left; padding: 6px 8px; font-size: 9.5px; letter-spacing: 0.12em; text-transform: uppercase; color: var(--muted); font-weight: 600; white-space: nowrap; }
+.obj-table td { padding: 5px 6px; vertical-align: middle; }
+.obj-table input[type='text'],
+.obj-table input[type='number'],
+.obj-table select { padding: 6px 8px; font-size: 12.5px; border-radius: 7px; }
+.obj-table td:nth-child(n + 2) input[type='number'] { text-align: right; }
+.obj-note { font-size: 11.5px; color: var(--muted); }
+.obj-group { margin-top: 12px; }
+.obj-group__head { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 8px; }
+.obj-group__head b { font-family: var(--font-display); font-size: 13px; font-weight: 600; color: var(--ink2); }
+.obj-group__acts { margin-left: auto; }
+@media (max-width: 760px) {
+  .obj-floor__acts { margin-left: 0; }
+}

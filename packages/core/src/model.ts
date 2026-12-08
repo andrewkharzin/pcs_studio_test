@@ -12,7 +12,7 @@ import {
 } from './calc'
 import { BRANDS } from './catalog'
 
-export type ObjectType = 'house' | 'flat' | 'comm' | 'ind'
+export type ObjectType = 'house' | 'flat' | 'comm' | 'ind' | 'tech'
 export type ConsumerCategory = 'light' | 'socket' | 'wet' | 'ev' | 'motor' | 'hvac' | 'other'
 export type WiringMethod = 'hidden' | 'conduit' | 'tray'
 export type DeviceKind =

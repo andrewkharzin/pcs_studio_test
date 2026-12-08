@@ -1,4 +1,4 @@
-import { createDemoModel, createEmptyModel, type ProjectModel } from '@nocturne/core'
+import { addFloor, addRoom, createDemoModel, createEmptyModel, type ProjectModel } from '@nocturne/core'
 import { Button, Pill } from '@nocturne/ui'
 import { useCallback, useEffect } from 'react'
 import { Outlet, useNavigate, useParams } from 'react-router-dom'
@@ -21,6 +21,8 @@ export function ProjectLayout() {
 
   useEffect(() => {
     if (!projectId) return
+    // Модель уже загружена (только что созданный объект) — не перетираем её демо-данными.
+    if (useProject.getState().projectId === projectId) return
     let cancelled = false
 
     const openLocal = () => {
@@ -79,8 +81,20 @@ export function ProjectLayout() {
     {
       label: 'Объект',
       items: [
-        { label: 'Добавить этаж' },
-        { label: 'Добавить помещение' },
+        {
+          label: 'Добавить этаж',
+          onSelect: () =>
+            mutate((draft) => {
+              addFloor(draft)
+            }),
+        },
+        {
+          label: 'Добавить помещение',
+          onSelect: () =>
+            mutate((draft) => {
+              addRoom(draft, draft.floors[0]?.id ?? null)
+            }),
+        },
         {
           label: 'Сгенерировать группы из объекта',
           separatorBefore: true,

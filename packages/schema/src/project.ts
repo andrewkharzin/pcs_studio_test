@@ -4,7 +4,7 @@ export const orgRoleSchema = z.enum(['owner', 'admin', 'engineer', 'viewer'])
 export const planTierSchema = z.enum(['free', 'pro', 'studio', 'enterprise'])
 export const subStatusSchema = z.enum(['trialing', 'active', 'past_due', 'canceled', 'incomplete'])
 
-export const objectTypeSchema = z.enum(['house', 'flat', 'comm', 'ind'])
+export const objectTypeSchema = z.enum(['house', 'flat', 'comm', 'ind', 'tech'])
 export const phaseCountSchema = z.union([z.literal(1), z.literal(3)])
 export const earthSystemSchema = z.enum(['TN-S', 'TN-C-S', 'TT'])
 export const entrySchema = z.enum(['cable', 'air'])

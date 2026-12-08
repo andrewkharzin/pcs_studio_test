@@ -1,9 +1,10 @@
-import { createDemoModel } from '@nocturne/core'
+import { createObjectModel } from '@nocturne/core'
 import type { ProjectRow } from '@nocturne/schema'
 import { Button, EmptyState, Hint, Panel, Tag } from '@nocturne/ui'
 import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { createProject, fetchProjects } from '@/entities/projects/api'
+import { CreateProjectDialog, type CreateProjectSpec } from '@/features/project/CreateProjectDialog'
 import { toSnapshot } from '@/features/project/persist'
 import { useProject } from '@/features/project/store'
 import { isSupabaseConfigured } from '@/shared/lib/supabase'
@@ -13,6 +14,9 @@ export function ProjectsList() {
   const currentModel = useProject((s) => s.model)
   const [projects, setProjects] = useState<ProjectRow[]>([])
   const [error, setError] = useState<string | null>(null)
+  const [dialogOpen, setDialogOpen] = useState(false)
+  const [busy, setBusy] = useState(false)
+  const [createError, setCreateError] = useState<string | null>(null)
 
   useEffect(() => {
     if (!isSupabaseConfigured) return
@@ -29,22 +33,56 @@ export function ProjectsList() {
     }
   }, [])
 
-  async function openNewProject() {
-    if (isSupabaseConfigured) {
-      try {
-        const draft = createDemoModel('draft')
-        const row = await createProject(draft.params.name, toSnapshot(draft))
-        if (row) {
-          navigate(`/app/p/${row.id}/object`)
+  /**
+   * Создание объекта по шаблону (дом/квартира/техпомещение/коммерция).
+   * В БД уходит полный снапшот: паспорт + структура этажей и помещений (layout v2).
+   */
+  async function handleCreate(spec: CreateProjectSpec) {
+    if (busy) return
+    setBusy(true)
+    setCreateError(null)
+
+    const model = createObjectModel({
+      id: crypto.randomUUID(),
+      name: spec.name,
+      kind: spec.kind,
+      floors: spec.floors,
+      rooms: spec.rooms,
+      roomsPerFloor: spec.roomsPerFloor,
+    })
+
+    try {
+      if (isSupabaseConfigured) {
+        const row = await createProject(spec.name, toSnapshot(model))
+        if (row === null) {
+          setCreateError(
+            'Нет доступной организации: проверьте членство пользователя и RLS, либо задайте VITE_DEFAULT_ORG_ID.',
+          )
           return
         }
-      } catch (e: unknown) {
-        setError(String(e))
+        model.id = row.id
+        useProject.getState().load(model)
+        setDialogOpen(false)
+        navigate(`/app/p/${row.id}/object`)
+        return
       }
+
+      // Локальный режим: объект живёт в сторе до перезагрузки страницы.
+      useProject.getState().load(model)
+      setDialogOpen(false)
+      navigate(`/app/p/${model.id}/object`)
+    } catch (e: unknown) {
+      setCreateError(e instanceof Error ? e.message : String(e))
+    } finally {
+      setBusy(false)
     }
-    const id = crypto.randomUUID()
-    navigate(`/app/p/${id}/object`)
   }
+
+  function closeDialog() {
+    setDialogOpen(false)
+    setCreateError(null)
+  }
+
 
   return (
     <div className="wrap pad">
@@ -55,7 +93,7 @@ export function ProjectsList() {
             Мои объекты
           </h1>
         </div>
-        <Button onClick={openNewProject}>Новый проект</Button>
+        <Button onClick={() => setDialogOpen(true)}>Новый объект</Button>
       </div>
 
       {error !== null && <Hint tone="warn">{error}</Hint>}
@@ -65,7 +103,7 @@ export function ProjectsList() {
           <EmptyState
             title="Пока нет сохранённых проектов"
             description="Создайте новый объект — он откроется с демо-моделью до подключения БД."
-            action={<Button onClick={openNewProject}>Создать проект</Button>}
+            action={<Button onClick={() => setDialogOpen(true)}>Создать объект</Button>}
           />
         ) : (
           <div className="tw">
@@ -96,8 +134,13 @@ export function ProjectsList() {
       </Panel>
 
       <p className="sm" style={{ marginTop: 14 }}>
-        Текущий черновик: «{currentModel.params.name}» · предлагается демо-модель до применения миграций.
+        Открыт: «{currentModel.params.name}» · {currentModel.floors.length} этаж. · {currentModel.rooms.length} помещ. ·{' '}
+        {currentModel.consumers.length} потребит.
       </p>
+
+      {dialogOpen && (
+        <CreateProjectDialog busy={busy} error={createError} onCancel={closeDialog} onCreate={handleCreate} />
+      )}
     </div>
   )
 }

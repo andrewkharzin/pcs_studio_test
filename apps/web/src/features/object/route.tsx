@@ -1,10 +1,12 @@
 import { BRANDS, PANEL_RAIL_SIZES, arrangePanel, composePanel, type ObjectType } from '@nocturne/core'
 import { Button, Panel } from '@nocturne/ui'
 import { useProject } from '@/features/project/store'
+import { ObjectStructure } from './ObjectStructure'
 
 const OBJECT_TYPES: { value: ObjectType; label: string }[] = [
   { value: 'house', label: 'Коттедж' },
   { value: 'flat', label: 'Квартира' },
+  { value: 'tech', label: 'Техпомещение' },
   { value: 'comm', label: 'Коммерция' },
   { value: 'ind', label: 'Промышленность' },
 ]
@@ -186,6 +188,8 @@ export function Component() {
       </div>
     </Panel>
 
+    <ObjectStructure />
+
     <Panel title="Щит и бренд" subtitle="корпус · рейки · опции">
       <div className="grid3" style={{ marginBottom: 14 }}>
         <div>
@@ -249,7 +253,7 @@ export function Component() {
         </div>
       </div>
 
-      <div className="cad-chiprow" style={{ marginBottom: 12 }}>
+      <div className="chips" style={{ marginBottom: 12 }}>
         {(
           [
             ['main', 'Вводной АВ'],
@@ -261,7 +265,7 @@ export function Component() {
           <button
             key={key}
             type="button"
-            className={`cad-chip${panelConfig.options[key] ? ' on' : ''}`}
+            className={`chip${panelConfig.options[key] ? ' on' : ''}`}
             onClick={() =>
               mutate((draft) => {
                 draft.panel.options[key] = !draft.panel.options[key]

@@ -1,0 +1,24 @@
+/* Диалог создания объекта и его структура */
+
+.dlg { position: fixed; inset: 0; z-index: 400; display: grid; place-items: center; padding: 20px; background: rgba(8, 10, 12, 0.74); backdrop-filter: blur(6px); animation: dlg-fade 0.18s var(--e); }
+.dlg__panel { width: min(100%, 580px); max-height: min(88vh, 760px); overflow: auto; background: var(--card); border: 1px solid var(--line); border-radius: 18px; box-shadow: var(--sh); animation: dlg-in 0.22s var(--e); }
+.dlg__head { padding: 20px 22px 10px; }
+.dlg__head h2 { margin: 10px 0 6px; font-size: clamp(20px, 2.4vw, 26px); }
+.dlg__body { padding: 6px 22px 18px; display: grid; gap: 16px; }
+.dlg__kinds { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.dlg__kind { display: grid; gap: 3px; padding: 12px 14px; text-align: left; border: 1px solid var(--line); border-radius: 12px; background: rgba(0, 0, 0, 0.22); transition: 0.24s var(--e); }
+.dlg__kind b { font-size: 12.5px; font-weight: 600; color: var(--ink); }
+.dlg__kind span { font-size: 11px; color: var(--muted); line-height: 1.35; }
+.dlg__kind:hover { border-color: rgba(255, 107, 44, 0.45); background: var(--card2); }
+.dlg__kind.on { border-color: rgba(255, 107, 44, 0.65); background: linear-gradient(180deg, rgba(255, 107, 44, 0.18), rgba(255, 107, 44, 0.05)); }
+.dlg__kind.on b { color: #fff; }
+.dlg__kind:disabled { opacity: 0.6; pointer-events: none; }
+.dlg__foot { display: flex; justify-content: flex-end; gap: 10px; padding: 14px 22px 20px; border-top: 1px solid var(--line2); }
+@keyframes dlg-fade { from { opacity: 0; } to { opacity: 1; } }
+@keyframes dlg-in { from { opacity: 0; transform: translateY(10px) scale(0.99); } to { opacity: 1; transform: none; } }
+@media (max-width: 620px) {
+  .dlg__kinds { grid-template-columns: 1fr; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .dlg, .dlg__panel { animation: none; }
+}

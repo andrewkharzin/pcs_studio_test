@@ -5,7 +5,12 @@ import {
   type ProjectModel,
   type ProjectParams,
 } from '@nocturne/core'
-import { projectLayoutSchema, type ProjectLayoutInput, type ProjectRow } from '@nocturne/schema'
+import {
+  projectLayoutSchema,
+  projectStructureSchema,
+  type ProjectLayoutInput,
+  type ProjectRow,
+} from '@nocturne/schema'
 
 /** Снимок проекта для записи в public.projects */
 export interface ProjectSnapshot {
@@ -17,12 +22,23 @@ export interface ProjectSnapshot {
   coreVersion: string
 }
 
-/** Компоновка щита → projects.layout (jsonb) */
+/**
+ * Модель → projects.layout (jsonb).
+ *
+ * Версия 2 добавляет структуру объекта (этажи, помещения, потребители, группы);
+ * версия 1 (только щит) продолжает читаться — старые проекты не ломаются.
+ */
 export function toLayout(model: ProjectModel): ProjectLayoutInput {
   return {
-    version: 1,
+    version: 2,
     panel: model.panel,
     devices: model.devices,
+    structure: {
+      floors: model.floors,
+      rooms: model.rooms,
+      consumers: model.consumers,
+      circuits: model.circuits,
+    },
   }
 }
 
@@ -67,6 +83,15 @@ export function modelFromRow(row: ProjectRow): ProjectModel {
   if (layout.success) {
     model.panel = { ...createDefaultPanelConfig(), ...layout.data.panel }
     model.devices = layout.data.devices
+
+    // Структура разбирается отдельно: битые данные не должны обнулять щит.
+    const structure = projectStructureSchema.safeParse(layout.data.structure)
+    if (structure.success) {
+      model.floors = structure.data.floors
+      model.rooms = structure.data.rooms
+      model.consumers = structure.data.consumers
+      model.circuits = structure.data.circuits
+    }
   } else {
     model.panel = createDefaultPanelConfig()
   }

@@ -1,4 +1,6 @@
 import { z } from 'zod'
+import { consumerCategorySchema, phaseLabelSchema, wiringMethodSchema } from './circuit'
+import { phaseCountSchema } from './project'
 
 export const wireNetSchema = z.enum(['L1', 'L2', 'L3', 'N', 'PE', 'BUS', 'CTRL'])
 export const stickerCategorySchema = z.enum(['brand', 'consumer', 'special'])
@@ -116,12 +118,85 @@ export const panelConfigSchema = z.object({
 
 /** Снимок компоновки щита — projects.layout */
 export const projectLayoutSchema = z.object({
-  version: z.literal(1).default(1),
+  version: z.union([z.literal(1), z.literal(2)]).default(1),
   panel: panelConfigSchema,
   devices: z.array(projectDeviceSchema).default([]),
+  /**
+   * Структура объекта (v2): этажи → помещения → потребители → группы.
+   * Разбирается отдельной схемой, чтобы битое поле не убивало весь снапшот щита.
+   */
+  structure: z.unknown().optional(),
 })
+
 
 export type PanelConfigInput = z.infer<typeof panelConfigSchema>
 export type ProjectLayoutInput = z.infer<typeof projectLayoutSchema>
 export type PlacedStickerInput = z.infer<typeof placedStickerSchema>
 export type ProjectDeviceInput = z.infer<typeof projectDeviceSchema>
+
+/**
+ * Структура объекта в projects.layout.structure (версия снапшота 2).
+ *
+ * Числовые/строковые поля восстановлены через `.catch(...)`: пользователь может
+ * оставить пустое поле, и один кривой ввод не должен обнулять весь объект при
+ * чтении из БД. id остаётся строгим — без него строку не к чему привязать.
+ */
+export const projectFloorSchema = z.object({
+  id: z.string().min(1),
+  name: z.string().max(80).catch('Этаж'),
+  level: z.number().int().min(-5).max(200).catch(0),
+})
+
+export const projectRoomSchema = z.object({
+  id: z.string().min(1),
+  floorId: z.string().min(1).nullable().catch(null),
+  name: z.string().max(80).catch('Помещение'),
+  area: z.number().min(0).max(100000).catch(18),
+  perimeter: z.number().min(0).max(10000).catch(17),
+  height: z.number().min(0).max(20).catch(3),
+  distance: z.number().min(0).max(10000).catch(12),
+  wiringMethod: wiringMethodSchema.catch('hidden'),
+  wetness: z.union([z.literal(0), z.literal(1), z.literal(2)]).catch(0),
+  demandFactor: z.number().min(0.1).max(1).catch(0.7),
+})
+
+export const projectConsumerSchema = z.object({
+  id: z.string().min(1),
+  roomId: z.string().min(1),
+  name: z.string().max(80).catch('Потребитель'),
+  powerKw: z.number().min(0).max(1000).catch(0.1),
+  qty: z.number().int().min(1).max(200).catch(1),
+  phases: phaseCountSchema.catch(1),
+  category: consumerCategorySchema.catch('socket'),
+  inrush: z.boolean().catch(false),
+})
+
+export const projectCircuitSchema = z.object({
+  id: z.string().min(1),
+  name: z.string().max(120).catch('Группа'),
+  roomId: z.string().min(1).nullable().catch(null),
+  powerKw: z.number().min(0).max(10000).catch(0),
+  phases: phaseCountSchema.catch(1),
+  phase: phaseLabelSchema.catch('L1'),
+  category: consumerCategorySchema.catch('socket'),
+  isWet: z.boolean().catch(false),
+  isOutdoor: z.boolean().catch(false),
+  hasMotor: z.boolean().catch(false),
+  lengthM: z.number().min(0).max(10000).catch(20),
+  breakerOverride: z.number().int().positive().optional(),
+  cableOverride: z.number().positive().optional(),
+})
+
+export const projectStructureSchema = z.object({
+  floors: z.array(projectFloorSchema).default([]),
+  rooms: z.array(projectRoomSchema).default([]),
+  consumers: z.array(projectConsumerSchema).default([]),
+  circuits: z.array(projectCircuitSchema).default([]),
+})
+
+export type ProjectFloorInput = z.infer<typeof projectFloorSchema>
+export type ProjectRoomInput = z.infer<typeof projectRoomSchema>
+export type ProjectConsumerInput = z.infer<typeof projectConsumerSchema>
+export type ProjectCircuitInput = z.infer<typeof projectCircuitSchema>
+export type ProjectStructureInput = z.infer<typeof projectStructureSchema>
+

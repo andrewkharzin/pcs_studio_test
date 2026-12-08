@@ -97,6 +97,29 @@ Supabase-запросы возвращают пустые наборы.
 - Edge Functions в `supabase/functions`: `entitlement-check` — каркас квот (лимиты в `billing.plan_limits`),
   остальные (`render-pdf`, `stripe-webhook`, `catalog-import`, `project-share`) — заглушки 501.
 
+## Ведение объектов
+
+Создание объекта — диалог «Новый объект» на `/app`: имя, тип и шаблон структуры.
+
+| Тип | Что создаётся |
+| --- | --- |
+| Дом · коттедж (`house`) | этажи 1…N, на каждом — помещения; трасса до щита растёт с этажом |
+| Квартира (`flat`) | «Квартира» + комнаты 1…N, 1 фаза |
+| Техпомещение (`tech`) | одна комната без этажа (щитовая, ИТП, насосная): влажная зона, кабель в земле |
+| Коммерция (`comm`) | этажи 1…N с залами |
+
+- Шаблоны живут в ядре — `@nocturne/core/objectTemplates`: `createObjectTemplate`, `createObjectModel`,
+  `applyObjectTemplate` и точечные мутации `addFloor` / `addRoom` / `removeFloor` / `removeRoom` /
+  `addConsumer` / `removeConsumer`. Мутации работают на immer-draft, поэтому сразу попадают в undo и автосохранение.
+- Редактор структуры — `/app/p/:id/object`, панели «Структура объекта» и «Потребители»: этажи, помещения
+  (площадь, периметр, высота, трасса, проводка, влажность, Ku) и потребители (кВт, количество, фазы, категория, пуск).
+  Пункты меню «Объект» дублируют быстрые действия.
+- Хранение: `projects.layout` версии 2 — `{ version: 2, panel, devices, structure: { floors, rooms, consumers, circuits } }`.
+  Разбор терпимый (`packages/schema/src/layout.ts`), проект версии 1 открывается без структуры и не ломается.
+- Группы и аппараты: «Объект → Сгенерировать группы из объекта», затем «Щит → Авто-компоновка DIN».
+- Локальный режим: объект живёт в сторе до перезагрузки страницы; с настроенным Supabase сохраняется
+  в БД с проверкой ревизии (`save_project_snapshot`).
+
 ## Админка SaaS
 
 Раздел `/app/admin` — управление сервисом, доступно только платформенному администратору.
@@ -115,6 +138,9 @@ update auth.users
  where email = 'admin@example.com';
 -- затем пользователь перелогинивается: claim попадает в новый JWT
 ```
+
+Готовый скрипт с проверками и отзывом роли — `supabase/scripts/grant_platform_admin.sql` (выполнять только
+через SQL Editor, `psql` или Studio, никогда из браузера).
 
 Доступ к данным идёт через RPC миграции `0015`: `admin_list_users`, `admin_list_orgs`,
 `admin_set_membership`, `admin_remove_membership`, `admin_set_user_blocked`. Это `SECURITY DEFINER`
