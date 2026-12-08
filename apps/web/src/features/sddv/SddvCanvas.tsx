@@ -1,53 +1,33 @@
-import { type PanelDerived, type PanelModule, type ProjectModel } from '@nocturne/core'
+import type { PanelDerived, PanelModule, ProjectModel } from '@nocturne/core'
 import { useMemo, useState } from 'react'
-import { sddvPanel, WIRE_LEGEND, WIRE_STROKE } from './sddvPanel'
+import {
+  DEVICE_H,
+  earthLane,
+  neutralLane,
+  phaseLane,
+  RAIL_H,
+  RAIL_TOP,
+  rowTop,
+  SCREW_BOTTOM,
+  SCREW_TOP,
+  sddvPanel,
+  sddvSheet,
+  START_X,
+  WIRE_LEGEND,
+  WIRE_STROKE,
+  type SddvBox,
+  type SddvSheet,
+} from './sddvPanel'
 import './sddv.css'
 
 /**
- * Simple Dynamic Vector View (SDVV).
+ * Simple Dynamic Vector View (SDVV) — фронтальный вид щита по мотивам features/SDVV.html:
+ * DIN-рейки, модульные корпуса «через рейку», винты-клеммы, красная полоса, рукоятки
+ * по типу аппарата, повёрнутые таблички-сноски, фазные/нейтральные/защитные проводники,
+ * шины N и PE, подсветка связей и карточка устройства.
  *
- * Фронтальный вид щита (по мотивам features/SDVV.html): DIN-рейки, модульные корпуса,
- * «перешагивающие» рейку, винты-клеммы сверху и снизу, красная полоса, рукоятки по типу
- * аппарата, повёрнутые таблички-сноски с названием линии, фазные (красные) и нейтральные
- * (бирюзовые) проводники, подсветка связей и карточка устройства.
- * Компонент чистый: данные приходят моделью, изменения подхватывает realtime.
+ * Геометрия и палитра — `sddvPanel.ts` (одна точка правды с масштабированием).
  */
-
-/** Ширина одного модуля (1M), высота корпуса, шаг реек */
-const BASE_UNIT = 42
-const DEVICE_H = 190
-const START_X = 48
-const TOP_Y = 120
-const ROW_GAP = 355
-const RAIL_H = 75
-/** Верх DIN-рейки относительно верха корпуса: аппарат «сидит» на рейке */
-const RAIL_TOP = 55
-/** Клеммы-винты: верхние и нижние */
-const SCREW_TOP = 19
-const SCREW_BOTTOM = 171
-
-interface Box {
-  x: number
-  y: number
-  w: number
-  h: number
-}
-
-/** Ширина модуля подстраивается под размер корпуса (12M шире, 24M уже) */
-function unitWidth(railModules: number): number {
-  const fit = Math.round((900 - 2 * START_X) / Math.max(1, railModules))
-  return Math.max(26, Math.min(BASE_UNIT, fit))
-}
-
-function boxOf(module: PanelModule, unit: number): Box {
-  const units = Math.max(1, module.modules)
-  return {
-    x: START_X + (module.slot - 1) * unit,
-    y: TOP_Y + module.rail * ROW_GAP,
-    w: units * unit,
-    h: DEVICE_H,
-  }
-}
 
 /** Цвет рукоятки аппарата по типу — как в эталонном макете */
 const HANDLE_COLOR: Record<string, string> = {
@@ -72,10 +52,6 @@ function fitFont(text: string, maxWidth: number, base = 12, min = 8): number {
   const estimated = text.length * base * 0.56
   if (estimated <= maxWidth) return base
   return Math.max(min, Math.floor(maxWidth / Math.max(1, text.length) / 0.56))
-}
-
-function clip(text: string, limit: number): string {
-  return text.length > limit ? `${text.slice(0, limit - 1)}…` : text
 }
 
 function Screw({ x, y }: { x: number; y: number }) {
@@ -146,21 +122,11 @@ function DeviceFace({
     )
   }
 
-  const handleColor = HANDLE_COLOR[kind] ?? '#999999'
   const testable = kind === 'rcd' || kind === 'rcbo'
 
   return (
     <g className="sddv-face">
       <rect className="sddv-lever-slot" x={center - 16} y={103} width={32} height={6} />
-      <rect
-        className="sddv-lever"
-        x={center - 12}
-        y={on ? 87 : 96}
-        width={24}
-        height={16}
-        fill={handleColor}
-        opacity={on ? 1 : 0.5}
-      />
       {testable && <rect className="sddv-test" x={center + 13} y={60} width={14} height={7} />}
       {module.state === 'tripped' && (
         <path className="sddv-tripped" d={`M${center - 6} 118 l12 12 m0 -12 l-12 12`} fill="none" strokeWidth={2} />
@@ -172,18 +138,21 @@ function DeviceFace({
 
 interface SddvDeviceProps {
   module: PanelModule
-  box: Box
+  box: SddvBox
   unit: number
   label: string
   active: boolean
   showPlaques: boolean
   voltageV: number
   index: number
+  /** Визуальная примерка: пользователь «перещёлкнул» рукоятку в SDVV */
+  previewOff: boolean
   onHover: (id: string | null) => void
   onSelect: (id: string) => void
+  onToggle: (id: string) => void
 }
 
-/** Один аппарат: корпус на рейке, клеммы, обозначение, номинал и табличка линии */
+/** Один аппарат: корпус на рейке, клеммы, обозначение, номинал, рукоятка и табличка линии */
 function SddvDevice({
   module,
   box,
@@ -193,18 +162,24 @@ function SddvDevice({
   showPlaques,
   voltageV,
   index,
+  previewOff,
   onHover,
   onSelect,
+  onToggle,
 }: SddvDeviceProps) {
   const units = Math.max(1, module.modules)
-  const on = module.state === 'on'
+  const center = box.x + box.w / 2
+  const on = module.state === 'on' && !previewOff
+  const tripped = module.state === 'tripped'
   const tagSize = fitFont(module.tag, box.w - 8, 12, 9)
   const ratingSize = fitFont(module.rating, box.w - 6, 12, 8)
-  const plaqueLength = Math.max(55, label.length * 7 + 14)
+  const plaqueSize = Math.max(55, label.length * 7 + 14)
+  const handleColor = HANDLE_COLOR[module.kind] ?? '#999999'
+  const hasLever = !['relay', 'meter', 'spd'].includes(module.kind)
 
   return (
     <g
-      className={`sddv-device${active ? ' is-active' : ''}`}
+      className={`sddv-device${active ? ' is-active' : ''}${tripped ? ' is-tripped' : ''}`}
       onMouseEnter={() => onHover(module.id)}
       onMouseLeave={() => onHover(null)}
       onFocus={() => onHover(module.id)}
@@ -238,18 +213,53 @@ function SddvDevice({
         )
       })}
 
-      <text
-        className="sddv-device__tag"
-        x={box.x + box.w / 2}
-        y={box.y + 73}
-        textAnchor="middle"
-        style={{ fontSize: tagSize }}
-      >
+      <text className="sddv-device__tag" x={center} y={box.y + 73} textAnchor="middle" style={{ fontSize: tagSize }}>
         {module.tag}
       </text>
+
+      <g transform={`translate(${box.x} ${box.y})`}>
+        <DeviceFace module={module} width={box.w} voltageV={voltageV} on={on} />
+      </g>
+
+      {/* Рукоятка: положение анимируется, клик — визуальная примерка (в проект не пишется) */}
+      {hasLever && (
+        <g className={`sddv-lever${on ? ' is-on' : ' is-off'}`} style={{ transform: `translateY(${on ? 0 : 9}px)` }}>
+          <rect x={center - 12} y={box.y + 87} width={24} height={16} rx={2} fill={handleColor} />
+          <line className="sddv-lever__mark" x1={center - 8} y1={box.y + 93} x2={center + 8} y2={box.y + 93} />
+        </g>
+      )}
+
+      {hasLever && (
+        <rect
+          className="sddv-lever-hit"
+          x={center - 16}
+          y={box.y + 78}
+          width={32}
+          height={40}
+          onClick={(event) => {
+            event.stopPropagation()
+            onToggle(module.id)
+          }}
+          onPointerDown={(event) => event.stopPropagation()}
+          onKeyDown={(event) => {
+            if (event.key === 'Enter' || event.key === ' ') {
+              event.preventDefault()
+              event.stopPropagation()
+              onToggle(module.id)
+            }
+          }}
+          role="button"
+          tabIndex={-1}
+          aria-pressed={on}
+          aria-label={`Переключить ${module.tag}`}
+        >
+          <title>{on ? `Выключить ${module.tag} (примерка)` : `Включить ${module.tag} (примерка)`}</title>
+        </rect>
+      )}
+
       <text
         className="sddv-device__rating"
-        x={box.x + box.w / 2}
+        x={center}
         y={box.y + 128}
         textAnchor="middle"
         style={{ fontSize: ratingSize }}
@@ -257,17 +267,13 @@ function SddvDevice({
         {module.rating}
       </text>
 
-      <g transform={`translate(${box.x} ${box.y})`}>
-        <DeviceFace module={module} width={box.w} voltageV={voltageV} on={on} />
-      </g>
-
       {showPlaques && (
         <g
           className="sddv-plaque"
           style={{ animationDelay: `${Math.min(index * 45, 1500)}ms` }}
-          transform={`translate(${box.x + box.w / 2} ${box.y + box.h + 4}) rotate(90)`}
+          transform={`translate(${center} ${box.y + DEVICE_H + 4}) rotate(90)`}
         >
-          <rect x={0} y={-11} width={plaqueLength} height={20} rx={4} />
+          <rect x={0} y={-11} width={plaqueSize} height={20} rx={4} />
           <text x={6} y={4}>
             {label}
           </text>
@@ -277,11 +283,14 @@ function SddvDevice({
   )
 }
 
-
 export interface SddvCanvasProps {
   model: ProjectModel
-  /** Готовый расчёт щита: если он уже собран (инспектор), второй раз не считаем */
+  /** Готовый расчёт щита (если уже собран снаружи — второй раз не считаем) */
   panel?: PanelDerived
+  /** Готовый лист: размеры и позиции. Считает SddvViewport, чтобы «вписать» было точным */
+  sheet?: SddvSheet
+  /** Масштаб: SVG тянется векторно, качество не теряется */
+  scale?: number
   showWires?: boolean
   showPlaques?: boolean
   selectedId?: string | null
@@ -291,11 +300,13 @@ export interface SddvCanvasProps {
 
 /**
  * Лист SDVV: рейки, аппараты, проводники, таблички.
- * Выбранный аппарат можно передавать снаружи (инспектор), иначе выбор живёт внутри.
+ * Выбранный аппарат можно передавать снаружи (карточка устройства), иначе выбор живёт внутри.
  */
 export function SddvCanvas({
   model,
   panel,
+  sheet,
+  scale = 1,
   showWires = true,
   showPlaques = true,
   selectedId,
@@ -303,47 +314,16 @@ export function SddvCanvas({
   voltageV = 230,
 }: SddvCanvasProps) {
   const derivedPanel = useMemo(() => panel ?? sddvPanel(model), [panel, model])
+  const layout = useMemo(
+    () => sheet ?? sddvSheet(model, derivedPanel, showPlaques),
+    [sheet, model, derivedPanel, showPlaques],
+  )
   const [hoverId, setHoverId] = useState<string | null>(null)
   const [internalSelected, setInternalSelected] = useState<string | null>(null)
+  const [previewOff, setPreviewOff] = useState<ReadonlySet<string>>(() => new Set<string>())
 
   const selected = selectedId === undefined ? internalSelected : selectedId
   const focusId = hoverId ?? selected
-
-  const unit = unitWidth(derivedPanel.railModules)
-  // Реек в листе столько, сколько реально занято аппаратами (railRows включает запас)
-  const railRows = Math.max(
-    derivedPanel.rails.length,
-    ...derivedPanel.modules.map((module) => module.rail + 1),
-    1,
-  )
-  const railsWidth = derivedPanel.railModules * unit
-  const railX = 28
-  const railW = railsWidth + 40
-  /** Коридор межрядных проводников — справа от рейки, чтобы трассы не шли по аппаратам */
-  const corridorX = railX + railW + 24
-  const width = Math.max(820, corridorX + 34)
-
-  const circuitName = new Map(model.circuits.map((circuit) => [circuit.id, circuit.name]))
-
-  const labelOf = (module: PanelModule): string => {
-    const circuit = module.circuitId === null ? undefined : circuitName.get(module.circuitId)
-    return clip(circuit ?? module.name, 24)
-  }
-
-  const labels = new Map<string, string>(derivedPanel.modules.map((module) => [module.id, labelOf(module)]))
-  const maxPlaque = derivedPanel.modules.reduce(
-    (longest, module) => Math.max(longest, Math.max(55, (labels.get(module.id) ?? '').length * 7 + 14)),
-    55,
-  )
-  const height = TOP_Y + (railRows - 1) * ROW_GAP + DEVICE_H + 24 + (showPlaques ? maxPlaque : 40)
-
-  const boxes = new Map<string, Box>(derivedPanel.modules.map((module) => [module.id, boxOf(module, unit)]))
-
-  /** Полки проводников над рейкой: фазные ниже, шины N и PE — выше */
-  const rowTop = (rail: number): number => TOP_Y + rail * ROW_GAP
-  const phaseLane = (rail: number, stagger: number): number => rowTop(rail) - 18 - stagger
-  const neutralLane = (rail: number): number => rowTop(rail) - 48
-  const earthLane = (rail: number): number => rowTop(rail) - 62
 
   interface Conductor {
     id: string
@@ -359,8 +339,8 @@ export function SddvCanvas({
   const seen = new Set<string>()
 
   derivedPanel.wires.forEach((wire, index) => {
-    const from = boxes.get(wire.fromDev)
-    const to = boxes.get(wire.toDev)
+    const from = layout.boxes.get(wire.fromDev)
+    const to = layout.boxes.get(wire.toDev)
     const fromModule = derivedPanel.byId.get(wire.fromDev)
     const toModule = derivedPanel.byId.get(wire.toDev)
     const stagger = (index % 4) * 6
@@ -378,7 +358,7 @@ export function SddvCanvas({
       const d =
         fromModule.rail === toModule.rail
           ? `M${ax} ${ay} V${phaseLane(fromModule.rail, stagger)} H${bx} V${by}`
-          : `M${ax} ${ay} V${phaseLane(fromModule.rail, stagger)} H${corridorX + stagger} V${phaseLane(
+          : `M${ax} ${ay} V${phaseLane(fromModule.rail, stagger)} H${layout.corridorX + stagger} V${phaseLane(
               toModule.rail,
               stagger,
             )} H${bx} V${by}`
@@ -409,7 +389,7 @@ export function SddvCanvas({
     // Защитная жила: от шины PE к аппарату линии (ядро кабеля)
     if (wire.fromDev === 'busPE') {
       const targetId = derivedPanel.byId.has(wire.fromPin) ? wire.fromPin : wire.toPin.replace(/-pe$/, '')
-      const target = boxes.get(targetId)
+      const target = layout.boxes.get(targetId)
       const targetModule = derivedPanel.byId.get(targetId)
       if (target === undefined || targetModule === undefined) return
 
@@ -432,7 +412,7 @@ export function SddvCanvas({
   }
 
   const busRight = derivedPanel.modules.reduce((right, module) => {
-    const box = boxes.get(module.id)
+    const box = layout.boxes.get(module.id)
     return box === undefined ? right : Math.max(right, box.x + box.w)
   }, START_X + 40)
 
@@ -441,21 +421,32 @@ export function SddvCanvas({
     else setInternalSelected(id)
   }
 
+  const toggleLever = (id: string): void => {
+    setPreviewOff((prev) => {
+      const next = new Set(prev)
+      if (next.has(id)) next.delete(id)
+      else next.add(id)
+      return next
+    })
+  }
+
+
   return (
     <svg
       className="sddv"
-      viewBox={`0 0 ${width} ${height}`}
+      viewBox={`0 0 ${layout.width} ${layout.height}`}
+      style={{ width: layout.width * scale, height: layout.height * scale }}
       role="img"
       aria-label={`Условное изображение щита ${model.params.name}`}
     >
       {/* DIN-рейки: аппараты «сидят» на них, выступая вверх и вниз */}
-      {Array.from({ length: railRows }, (_, rail) => (
+      {Array.from({ length: layout.railRows }, (_, rail) => (
         <rect
           key={`rail-${rail}`}
           className="sddv-rail"
-          x={railX}
+          x={layout.railX}
           y={rowTop(rail) + RAIL_TOP}
-          width={railW}
+          width={layout.railW}
           height={RAIL_H}
         />
       ))}
@@ -520,21 +511,23 @@ export function SddvCanvas({
       {/* Аппараты */}
       <g className="sddv-devices">
         {derivedPanel.modules.map((module, index) => {
-          const box = boxes.get(module.id)
+          const box = layout.boxes.get(module.id)
           if (box === undefined) return null
           return (
             <SddvDevice
               key={module.id}
               module={module}
               box={box}
-              unit={unit}
-              label={labels.get(module.id) ?? module.name}
+              unit={layout.unit}
+              label={layout.labels.get(module.id) ?? module.name}
               active={focusId === module.id}
               showPlaques={showPlaques}
               voltageV={voltageV}
               index={index}
+              previewOff={previewOff.has(module.id)}
               onHover={setHoverId}
               onSelect={(id) => select(selected === id ? null : id)}
+              onToggle={toggleLever}
             />
           )
         })}
@@ -605,8 +598,8 @@ export function SddvInspector({ panel, selected }: { panel: PanelDerived; select
       </div>
 
       <p className="sddv-hint">
-        Наведите или нажмите на аппарат: подсветятся его проводники, плашка под корпусом покажет линию, карточка —
-        параметры.
+        Клик по рукоятке аппарата переключает её для примерки — состояние проекта при этом не меняется. Наведите на
+        корпус, чтобы подсветить его проводники.
       </p>
       <p className="sddv-hint">
         Лист строится по сохранённой конфигурации проекта и обновляется, когда дизайнер вносит изменения.

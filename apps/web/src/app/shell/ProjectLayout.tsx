@@ -8,6 +8,7 @@ import { SubmitProposalDialog } from '@/features/collab/SubmitProposalDialog'
 import { useProjectAccess } from '@/features/collab/useProjectAccess'
 import { useRemoteProjectSync } from '@/features/collab/useRemoteProjectSync'
 import { modelFromRow, toSnapshot } from '@/features/project/persist'
+import { flushProjectSnapshot } from '@/features/project/sync'
 import { useProject } from '@/features/project/store'
 import { isSupabaseConfigured } from '@/shared/lib/supabase'
 import { MenuBar, type Menu } from './MenuBar'
@@ -93,7 +94,10 @@ export function ProjectLayout() {
 
   const openSddv = useCallback(() => {
     if (projectId === undefined) return
-    window.open(`/sddv/${projectId}`, '_blank', 'noopener,noreferrer')
+    // Окну нужен актуальный снапшот в БД: иначе оно покажет старую конфигурацию
+    void flushProjectSnapshot()
+      .catch((error: unknown) => console.warn('[sddv] снапшот перед окном не сохранён', error))
+      .finally(() => window.open(`/sddv/${projectId}`, '_blank', 'noopener,noreferrer'))
   }, [projectId])
 
   const menus: Menu[] = [

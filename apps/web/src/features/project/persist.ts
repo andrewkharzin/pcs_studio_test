@@ -6,6 +6,7 @@ import {
   type ProjectParams,
 } from '@nocturne/core'
 import {
+  projectDeviceSchema,
   projectLayoutSchema,
   projectStructureSchema,
   type ProjectLayoutInput,
@@ -85,6 +86,21 @@ export function modelFromRow(row: ProjectRow): ProjectModel {
 }
 
 /**
+ * Аппараты разбираем по одному: битая запись (старый снапшот, чужой kind)
+ * не должна обнулять весь щит при чтении из БД — иначе «не все аппараты» на листе.
+ */
+function readDevices(raw: unknown): ProjectModel['devices'] {
+  const source = (typeof raw === 'object' && raw !== null ? raw : {}) as { devices?: unknown }
+  if (!Array.isArray(source.devices)) return []
+  const devices: ProjectModel['devices'] = []
+  for (const item of source.devices) {
+    const parsed = projectDeviceSchema.safeParse(item)
+    if (parsed.success) devices.push(parsed.data as ProjectModel['devices'][number])
+  }
+  return devices
+}
+
+/**
  * Снапшот (params + layout) → модель. Используется и для проекта из БД,
  * и для предложенной правки: preview в студии строится тем же разбором.
  */
@@ -102,7 +118,6 @@ export function modelFromSnapshot(input: {
   const layout = projectLayoutSchema.safeParse(input.layout)
   if (layout.success) {
     model.panel = { ...createDefaultPanelConfig(), ...layout.data.panel }
-    model.devices = layout.data.devices
 
     // Структура разбирается отдельно: битые данные не должны обнулять щит.
     const structure = projectStructureSchema.safeParse(layout.data.structure)
@@ -115,5 +130,8 @@ export function modelFromSnapshot(input: {
   } else {
     model.panel = createDefaultPanelConfig()
   }
+
+  // Даже если layout не прошёл целиком, аппараты пробуем прочитать по одному
+  model.devices = readDevices(input.layout)
   return model
 }

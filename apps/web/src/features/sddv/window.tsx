@@ -3,14 +3,15 @@ import { useCallback, useMemo, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { RequireAuth } from '@/app/routes/RequireAuth'
 import { isSupabaseConfigured } from '@/shared/lib/supabase'
-import { SddvCanvas, SddvLegend } from './SddvCanvas'
+import { SddvViewport } from './SddvViewport'
 import { sddvPanel } from './sddvPanel'
 import { useSddvModel } from './useSddvModel'
 import './sddv.css'
 
 /**
  * Отдельное окно SDVV: без шапки студии и табов — чистый лист для монитора/ТВ.
- * Модель тянется из БД и обновляется по Realtime; доступ — по сессии (RLS).
+ * Модель тянется из БД и обновляется по Realtime; масштаб по умолчанию вписывает
+ * лист целиком (раньше нижние ряды обрезались высотой окна).
  */
 function SddvWindow() {
   const { projectId } = useParams<{ projectId: string }>()
@@ -61,7 +62,7 @@ function SddvWindow() {
             </p>
           )
         ) : (
-          <div className="sddv-sheet">
+          <div className="sddv-sheet sddv-sheet--window">
             <div className="sddv-sheet__head">
               <h1>{model.params.name}</h1>
               <p className="sddv-sheet__intro">
@@ -69,14 +70,13 @@ function SddvWindow() {
                 {panel.cableTotalM} м · ревизия {model.revision}
               </p>
             </div>
-            <SddvCanvas
+            <SddvViewport
               model={model}
               panel={panel}
               showWires={showWires}
               showPlaques={showPlaques}
-              voltageV={230}
+              fitAxis="both"
             />
-            <SddvLegend />
           </div>
         )}
       </div>

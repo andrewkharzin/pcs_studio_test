@@ -1,16 +1,19 @@
 import { Button, Hint, Panel, Tag } from '@nocturne/ui'
 import { useCallback, useMemo, useState } from 'react'
 import { useParams } from 'react-router-dom'
+import { flushProjectSnapshot } from '@/features/project/sync'
 import { useProject } from '@/features/project/store'
-import { SddvCanvas, SddvInspector, SddvLegend } from './SddvCanvas'
+import { SddvInspector } from './SddvCanvas'
+import { SddvViewport } from './SddvViewport'
 import { sddvPanel } from './sddvPanel'
 import './sddv.css'
 
 /**
  * SDVV во вкладке проекта: белый лист «как на чертеже сборки» + карточка устройства.
  *
- * Лист читает модель из стора, поэтому правки дизайнера видны сразу, без сохранения;
- * на монитор/ТВ тот же лист открывается отдельным окном `/sddv/:projectId`.
+ * Лист читает модель из стора (правки видны сразу), масштаб по умолчанию «вписать».
+ * Перед открытием отдельного окна снапшот сохраняется принудительно: иначе окно
+ * показывало бы старую конфигурацию из БД (не все аппараты).
  */
 export function Component() {
   const { projectId } = useParams<{ projectId: string }>()
@@ -18,13 +21,23 @@ export function Component() {
   const [showWires, setShowWires] = useState(true)
   const [showPlaques, setShowPlaques] = useState(true)
   const [selectedId, setSelectedId] = useState<string | null>(null)
+  const [opening, setOpening] = useState(false)
 
   const panel = useMemo(() => sddvPanel(model), [model])
   const selected = selectedId === null ? null : (panel.byId.get(selectedId) ?? null)
 
-  const openWindow = useCallback(() => {
+  const openWindow = useCallback(async () => {
     if (projectId === undefined) return
-    window.open(`/sddv/${projectId}`, '_blank', 'noopener,noreferrer')
+    setOpening(true)
+    try {
+      // Гарантируем, что окно SDVV прочитает именно текущую конфигурацию
+      await flushProjectSnapshot()
+    } catch (error) {
+      console.warn('[sddv] не удалось сохранить снапшот перед открытием окна', error)
+    } finally {
+      setOpening(false)
+      window.open(`/sddv/${projectId}`, '_blank', 'noopener,noreferrer')
+    }
   }, [projectId])
 
   return (
@@ -37,9 +50,9 @@ export function Component() {
           </h1>
         </div>
         <div className="acts">
-          <Tag tone="info">белый лист · без интерфейса</Tag>
-          <Button variant="ghost" size="sm" onClick={openWindow}>
-            Открыть в новом окне
+          <Tag tone="info">белый лист · масштаб «вписать»</Tag>
+          <Button variant="ghost" size="sm" disabled={opening} onClick={() => void openWindow()}>
+            {opening ? 'Сохраняем…' : 'Открыть в новом окне'}
           </Button>
           <Button size="sm" onClick={() => window.print()}>
             Печать
@@ -65,7 +78,7 @@ export function Component() {
           Таблички линий
         </button>
         <span className="sddv-toolbar__hint">
-          Наведите на аппарат — подсветятся его проводники; нажмите, чтобы открыть карточку устройства.
+          Наведите на аппарат — подсветятся его проводники; клик по рукоятке переключает её для примерки.
         </span>
       </div>
 
@@ -87,16 +100,15 @@ export function Component() {
               </p>
             </div>
 
-            <SddvCanvas
+            <SddvViewport
               model={model}
               panel={panel}
               showWires={showWires}
               showPlaques={showPlaques}
               selectedId={selectedId}
               onSelect={setSelectedId}
+              fitAxis="width"
             />
-
-            <SddvLegend />
           </div>
 
           <SddvInspector panel={panel} selected={selected} />
