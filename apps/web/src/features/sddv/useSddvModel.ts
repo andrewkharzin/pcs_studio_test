@@ -56,7 +56,9 @@ export function useSddvModel(projectId: string | undefined): SddvModelState {
     load()
 
     const channel = supabase
-      .channel(`sddv:${projectId}`)
+      // Уникальный суффикс: supabase-js переиспользует канал с тем же именем,
+      // а повторная подписка после размонтирования (StrictMode) должна быть новой
+      .channel(`sddv:${projectId}:${Math.random().toString(36).slice(2, 8)}`)
       .on(
         'postgres_changes',
         { event: 'UPDATE', schema: 'core', table: 'projects', filter: `id=eq.${projectId}` },
