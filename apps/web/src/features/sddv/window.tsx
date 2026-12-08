@@ -1,9 +1,10 @@
 import { Button, Pill } from '@nocturne/ui'
-import { useCallback, useState } from 'react'
+import { useCallback, useMemo, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { RequireAuth } from '@/app/routes/RequireAuth'
 import { isSupabaseConfigured } from '@/shared/lib/supabase'
-import { SddvCanvas } from './SddvCanvas'
+import { SddvCanvas, SddvLegend } from './SddvCanvas'
+import { sddvPanel } from './sddvPanel'
 import { useSddvModel } from './useSddvModel'
 import './sddv.css'
 
@@ -14,10 +15,12 @@ import './sddv.css'
 function SddvWindow() {
   const { projectId } = useParams<{ projectId: string }>()
   const { model, loading, error, revision } = useSddvModel(projectId)
-  const [showCallouts, setShowCallouts] = useState(true)
   const [showWires, setShowWires] = useState(true)
+  const [showPlaques, setShowPlaques] = useState(true)
 
-  const openMain = useCallback(() => {
+  const panel = useMemo(() => (model === null ? null : sddvPanel(model)), [model])
+
+  const openStudio = useCallback(() => {
     window.open(`/app/p/${projectId ?? ''}/sddv`, '_blank', 'noopener,noreferrer')
   }, [projectId])
 
@@ -28,14 +31,16 @@ function SddvWindow() {
         <span>{loading ? 'загрузка…' : `ревизия ${revision}`}</span>
         <span>{isSupabaseConfigured ? 'realtime' : 'локальный режим'}</span>
         <div className="sddv-window__acts">
-          <Pill tone={error === null ? 'ok' : 'warn'}>{error === null ? 'лист синхронизирован' : 'ошибка доступа'}</Pill>
-          <Button variant="ghost" size="sm" onClick={() => setShowCallouts((value) => !value)}>
-            {showCallouts ? 'Скрыть сноски' : 'Показать сноски'}
-          </Button>
+          <Pill tone={error === null ? 'ok' : 'warn'}>
+            {error === null ? 'лист синхронизирован' : 'ошибка доступа'}
+          </Pill>
           <Button variant="ghost" size="sm" onClick={() => setShowWires((value) => !value)}>
             {showWires ? 'Скрыть проводники' : 'Показать проводники'}
           </Button>
-          <Button variant="ghost" size="sm" onClick={openMain}>
+          <Button variant="ghost" size="sm" onClick={() => setShowPlaques((value) => !value)}>
+            {showPlaques ? 'Скрыть таблички' : 'Показать таблички'}
+          </Button>
+          <Button variant="ghost" size="sm" onClick={openStudio}>
             Открыть студию
           </Button>
           <Button size="sm" onClick={() => window.print()}>
@@ -46,16 +51,33 @@ function SddvWindow() {
 
       <div className="sddv-window__sheet">
         {error !== null && <p className="sm">{error}</p>}
-        {model === null ? (
+
+        {model === null || panel === null ? (
           loading ? (
-            <p className="sm">Готовим векторный лист…</p>
+            <p className="sm">Готовим лист щита…</p>
           ) : (
             <p className="sm">
               Нет данных для отображения. <Link to="/app">Вернуться к проектам</Link>
             </p>
           )
         ) : (
-          <SddvCanvas model={model} showCallouts={showCallouts} showWires={showWires} />
+          <div className="sddv-sheet">
+            <div className="sddv-sheet__head">
+              <h1>{model.params.name}</h1>
+              <p className="sddv-sheet__intro">
+                Условное изображение щита: {panel.modules.length} аппаратов, {panel.wires.length} связей, кабель{' '}
+                {panel.cableTotalM} м · ревизия {model.revision}
+              </p>
+            </div>
+            <SddvCanvas
+              model={model}
+              panel={panel}
+              showWires={showWires}
+              showPlaques={showPlaques}
+              voltageV={230}
+            />
+            <SddvLegend />
+          </div>
         )}
       </div>
     </div>

@@ -1,0 +1,587 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Интерактивный электрический щиток</title>
+
+  <style>
+    :root {
+      font-family: Arial, sans-serif;
+      color: #20252a;
+      background: #f2f5f7;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      padding: 20px;
+    }
+
+    h1 {
+      margin: 0 0 8px;
+      font-size: 24px;
+    }
+
+    .intro {
+      margin: 0 0 20px;
+      color: #59636d;
+    }
+
+    .layout {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) 260px;
+      gap: 16px;
+      max-width: 1400px;
+      margin: auto;
+    }
+
+    .sheet,
+    .sidebar {
+      background: white;
+      border: 1px solid #dce2e7;
+      border-radius: 12px;
+      box-shadow: 0 3px 16px rgba(0, 0, 0, 0.04);
+    }
+
+    .sheet {
+      padding: 12px;
+      overflow: auto;
+    }
+
+    .sidebar {
+      align-self: start;
+      padding: 18px;
+    }
+
+    .sidebar h2 {
+      margin: 0 0 16px;
+      font-size: 18px;
+    }
+
+    .field {
+      margin-bottom: 14px;
+    }
+
+    .field small {
+      display: block;
+      margin-bottom: 4px;
+      color: #78828b;
+    }
+
+    .status {
+      display: inline-block;
+      padding: 4px 8px;
+      border-radius: 6px;
+      background: #e7f6eb;
+      color: #167336;
+      font-weight: bold;
+    }
+
+    .status.off {
+      background: #f1f2f3;
+      color: #626a71;
+    }
+
+    .hint {
+      color: #67727c;
+      font-size: 13px;
+      line-height: 1.45;
+    }
+
+    .legend {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 15px;
+      margin: 12px 4px 0;
+      font-size: 13px;
+      color: #5c6770;
+    }
+
+    .legend span::before {
+      display: inline-block;
+      width: 16px;
+      height: 3px;
+      margin-right: 6px;
+      vertical-align: middle;
+      content: "";
+      background: currentColor;
+    }
+
+    .phase { color: #ef2929; }
+    .neutral { color: #087f9f; }
+
+    svg {
+      display: block;
+      width: 100%;
+      min-width: 680px;
+      height: auto;
+      background: #fff;
+    }
+
+    .device {
+      cursor: pointer;
+      outline: none;
+    }
+
+    .device .body {
+      fill: #fff;
+      stroke: #252525;
+      stroke-width: 1.5;
+    }
+
+    .device:hover .body,
+    .device:focus .body {
+      fill: #eff8ff;
+      stroke: #1684c4;
+      stroke-width: 2.5;
+    }
+
+    .device.selected .body {
+      stroke: #1684c4;
+      stroke-width: 2.5;
+    }
+
+    .wire {
+      fill: none;
+      stroke-width: 2.5;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+    }
+
+    .label {
+      font-size: 12px;
+      fill: #222;
+    }
+
+    .device-title {
+      font-size: 12px;
+      font-weight: bold;
+      text-anchor: middle;
+    }
+
+    .rating {
+      font-size: 12px;
+      text-anchor: middle;
+    }
+
+    .small-text {
+      font-size: 10px;
+      text-anchor: middle;
+      fill: #4c5963;
+    }
+
+    @media (max-width: 850px) {
+      body {
+        padding: 12px;
+      }
+
+      .layout {
+        grid-template-columns: 1fr;
+      }
+
+      .sidebar {
+        grid-row: 1;
+      }
+    }
+  </style>
+</head>
+
+<body>
+  <div class="layout">
+    <main class="sheet">
+      <h1>Электрический щиток</h1>
+      <p class="intro">
+        Нажмите на устройство, чтобы изменить его положение.
+      </p>
+
+      <svg
+        id="panel"
+        viewBox="0 0 820 850"
+        role="img"
+        aria-label="Интерактивное условное изображение электрического щитка"
+      ></svg>
+
+      <div class="legend">
+        <span class="phase">Условный фазный проводник</span>
+        <span class="neutral">Условный нейтральный проводник</span>
+      </div>
+    </main>
+
+    <aside class="sidebar">
+      <h2>Устройство</h2>
+
+      <div class="field">
+        <small>Название</small>
+        <strong id="info-name">Выберите устройство</strong>
+      </div>
+
+      <div class="field">
+        <small>Номинал</small>
+        <span id="info-rating">—</span>
+      </div>
+
+      <div class="field">
+        <small>Положение</small>
+        <span id="info-state">—</span>
+      </div>
+
+      <p class="hint">
+        Также можно выбрать устройство клавишей Tab и переключить
+        клавишей Enter или пробелом.
+      </p>
+
+      <p class="hint">
+        Положение переключателей не моделирует наличие напряжения
+        и не управляет реальным оборудованием.
+      </p>
+    </aside>
+  </div>
+
+  <script>
+    const svg = document.getElementById("panel");
+    const NS = "http://www.w3.org/2000/svg";
+
+    const UNIT = 42;
+    const START_X = 48;
+    const DEVICE_HEIGHT = 190;
+
+    const infoName = document.getElementById("info-name");
+    const infoRating = document.getElementById("info-rating");
+    const infoState = document.getElementById("info-state");
+
+    // Данные устройств. units — ширина в условных модулях.
+    const rows = [
+      {
+        y: 120,
+        devices: [
+          { title: "ВВОД", name: "Вводной автомат", rating: "50 А", units: 2, type: "input" },
+          { title: "РЕЛЕ", name: "Реле напряжения", rating: "40 А", units: 2, type: "voltage" },
+          { title: "УЗИП", name: "Защита от перенапряжения", rating: "—", units: 1, type: "surge" },
+          { title: "УЗО", name: "УЗО №1", rating: "25 А / 30 мА", units: 2, type: "rcd" },
+          { title: "№1", name: "Холодильник", rating: "16 А", units: 1, type: "breaker", label: "Холодильник" },
+          { title: "№2", name: "Wi-Fi", rating: "10 А", units: 1, type: "breaker", label: "Wi-Fi" },
+          { title: "ВН", name: "Выключатель нагрузки", rating: "50 А", units: 2, type: "switch" },
+          { title: "УЗО", name: "УЗО №2", rating: "25 А / 30 мА", units: 2, type: "rcd", label: "Кухня" },
+          { title: "№3", name: "Варочная панель", rating: "32 А", units: 1, type: "breaker", label: "Вар. панель" },
+          { title: "№4", name: "Кондиционер", rating: "16 А", units: 1, type: "breaker", label: "Кондиционер" }
+        ]
+      },
+      {
+        y: 475,
+        devices: [
+          { title: "УЗО", name: "УЗО рабочей зоны кухни", rating: "25 А / 30 мА", units: 2, type: "rcd", label: "Раб. зона кухни" },
+          { title: "УЗО", name: "УЗО санузлов", rating: "25 А / 30 мА", units: 2, type: "rcd", label: "Санузлы" },
+          { title: "УЗО", name: "УЗО комнат", rating: "25 А / 30 мА", units: 2, type: "rcd", label: "Комнаты" },
+          { title: "АВ", name: "Стиральная машина", rating: "16 А", units: 1, type: "breaker", label: "Стир. машина" },
+          { title: "АВ", name: "Розетки кухни", rating: "16 А", units: 1, type: "breaker", label: "Кухня, розетки" },
+          { title: "АВ", name: "Кухонный фартук", rating: "16 А", units: 1, type: "breaker", label: "Кухня, фартук" },
+          { title: "АВ", name: "Розетки санузла", rating: "16 А", units: 1, type: "breaker", label: "Санузел, розетки" },
+          { title: "АВ", name: "Тёплый пол", rating: "16 А", units: 1, type: "breaker", label: "Тёплый пол" },
+          { title: "АВ", name: "Розетки комнат", rating: "16 А", units: 1, type: "breaker", label: "Комнаты, розетки" },
+          { title: "АВ", name: "Свет кухни", rating: "10 А", units: 1, type: "breaker", label: "Кухня, свет" },
+          { title: "АВ", name: "Свет санузла", rating: "10 А", units: 1, type: "breaker", label: "Санузел, свет" },
+          { title: "КМ", name: "Контактор", rating: "63 А", units: 2, type: "contactor" },
+          { title: "АВ", name: "Мастер-выключатель", rating: "6 А", units: 1, type: "breaker", label: "Мастер-выкл." }
+        ]
+      }
+    ];
+
+    function element(tag, attrs = {}, parent = svg) {
+      const node = document.createElementNS(NS, tag);
+
+      for (const [key, value] of Object.entries(attrs)) {
+        node.setAttribute(key, value);
+      }
+
+      parent.appendChild(node);
+      return node;
+    }
+
+    function text(parent, x, y, value, className = "") {
+      const node = element("text", { x, y, class: className }, parent);
+      node.textContent = value;
+      return node;
+    }
+
+    function line(parent, x1, y1, x2, y2, color = "#333", width = 1) {
+      return element("line", {
+        x1, y1, x2, y2,
+        stroke: color,
+        "stroke-width": width
+      }, parent);
+    }
+
+    function wire(path, color) {
+      element("path", {
+        d: path,
+        stroke: color,
+        class: "wire"
+      });
+    }
+
+    function screw(parent, x, y, color = "#a1a8ad") {
+      element("circle", {
+        cx: x,
+        cy: y,
+        r: 7,
+        fill: "#fff",
+        stroke: color,
+        "stroke-width": 1.2
+      }, parent);
+
+      line(parent, x - 3, y - 3, x + 3, y + 3, color);
+      line(parent, x + 3, y - 3, x - 3, y + 3, color);
+    }
+
+    function drawBackground() {
+      // DIN-рейки.
+      for (const y of [175, 530]) {
+        element("rect", {
+          x: 28,
+          y,
+          width: 754,
+          height: 75,
+          fill: "#f5f5f5",
+          stroke: "#555",
+          "stroke-width": 2
+        });
+      }
+
+      // Декоративные соединения, не электрическая топология.
+      wire("M90 120 V100 H270 V120", "#ef2929");
+      wire("M132 120 V88 H312 V120", "#087f9f");
+      wire("M410 120 V100 H558 V120", "#ef2929");
+      wire("M452 120 V88 H600 V120", "#087f9f");
+
+      wire("M90 310 V365 H450 V310", "#ef2929");
+      wire("M174 310 V382 H410 V310", "#ef2929");
+      wire("M258 310 V402 H368 V475", "#ef2929");
+      wire("M558 310 V390 H300 V475", "#ef2929");
+      wire("M90 365 V475", "#ef2929");
+      wire("M174 382 V475", "#ef2929");
+      wire("M215 475 V455 H450 V475", "#ef2929");
+      wire("M326 475 V465 H410 V475", "#ef2929");
+    }
+
+    function drawLabel(x, y, value) {
+      if (!value) return;
+
+      const group = element("g", {
+        transform: `translate(${x}, ${y}) rotate(90)`
+      });
+
+      const width = Math.max(55, value.length * 7 + 14);
+
+      element("rect", {
+        x: 0,
+        y: -11,
+        width,
+        height: 20,
+        rx: 4,
+        fill: "#fff9ef",
+        stroke: "#555",
+        "stroke-width": 1
+      }, group);
+
+      text(group, 6, 4, value, "label");
+    }
+
+    let selectedGroup = null;
+
+    function selectDevice(device, group) {
+      if (selectedGroup) {
+        selectedGroup.classList.remove("selected");
+      }
+
+      selectedGroup = group;
+      group.classList.add("selected");
+
+      infoName.textContent = device.name;
+      infoRating.textContent = device.rating;
+      infoState.textContent = device.on ? "Включено" : "Выключено";
+      infoState.className = device.on ? "status" : "status off";
+    }
+
+    function drawDevice(device, x, y) {
+      const width = device.units * UNIT;
+      const center = width / 2;
+
+      device.on = true;
+
+      const group = element("g", {
+        class: "device",
+        transform: `translate(${x}, ${y})`,
+        tabindex: "0",
+        role: "button"
+      });
+
+      const title = element("title", {}, group);
+      title.textContent = `${device.name}, ${device.rating}`;
+
+      element("rect", {
+        x: 0,
+        y: 0,
+        width,
+        height: DEVICE_HEIGHT,
+        class: "body"
+      }, group);
+
+      // Разделители корпуса.
+      line(group, 0, 48, width, 48, "#333", 1.3);
+      line(group, 0, 140, width, 140, "#333", 1.3);
+
+      element("rect", {
+        x: 0,
+        y: 45,
+        width,
+        height: 7,
+        fill: "#ef5137",
+        stroke: "#333",
+        "stroke-width": 1
+      }, group);
+
+      // Клеммы.
+      for (let i = 0; i < device.units; i++) {
+        const sx = i * UNIT + UNIT / 2;
+        screw(group, sx, 19);
+        screw(group, sx, 171);
+      }
+
+      text(group, center, 73, device.title, "device-title");
+      text(group, center, 128, device.rating, "rating");
+
+      if (device.type === "voltage") {
+        element("rect", {
+          x: 8,
+          y: 78,
+          width: width - 16,
+          height: 32,
+          rx: 2,
+          fill: "#111"
+        }, group);
+
+        const display = text(group, center, 102, "220", "");
+        display.setAttribute("text-anchor", "middle");
+        display.setAttribute("font-family", "monospace");
+        display.setAttribute("font-size", "25");
+        display.setAttribute("fill", "#ff991c");
+
+        device.display = display;
+      } else if (device.type === "surge") {
+        for (let i = 0; i < 2; i++) {
+          element("rect", {
+            x: 11 + i * 12,
+            y: 80,
+            width: 5,
+            height: 30,
+            fill: "#f6a637",
+            stroke: "#9b641c"
+          }, group);
+        }
+      } else {
+        const colors = {
+          input: "#fa8a80",
+          rcd: "#38a6d0",
+          switch: "#16b73d",
+          breaker: "#999",
+          contactor: "#888"
+        };
+
+        const handleColor = colors[device.type] || "#999";
+
+        element("rect", {
+          x: center - 16,
+          y: 103,
+          width: 32,
+          height: 6,
+          fill: "#777",
+          stroke: "#222"
+        }, group);
+
+        const handle = element("rect", {
+          x: center - 12,
+          y: 87,
+          width: 24,
+          height: 16,
+          fill: handleColor,
+          stroke: "#222",
+          "stroke-width": 1.2
+        }, group);
+
+        device.handle = handle;
+
+        if (device.type === "rcd") {
+          element("rect", {
+            x: center + 13,
+            y: 60,
+            width: 14,
+            height: 7,
+            fill: "#31c94b",
+            stroke: "#222"
+          }, group);
+        }
+      }
+
+      if (device.units === 1 && device.type === "breaker") {
+        // Компактный номинал на узких модулях.
+        group.querySelector(".rating").setAttribute("font-size", "11");
+      }
+
+      function update() {
+        group.setAttribute(
+          "aria-label",
+          `${device.name}, ${device.rating}, ${device.on ? "включено" : "выключено"}`
+        );
+        group.setAttribute("aria-pressed", String(device.on));
+
+        if (device.handle) {
+          device.handle.setAttribute("y", device.on ? "87" : "96");
+          device.handle.setAttribute("opacity", device.on ? "1" : "0.5");
+        }
+
+        if (device.display) {
+          device.display.textContent = device.on ? "220" : "—";
+        }
+
+        selectDevice(device, group);
+      }
+
+      group.addEventListener("click", () => {
+        device.on = !device.on;
+        update();
+      });
+
+      group.addEventListener("keydown", event => {
+        if (event.key === "Enter" || event.key === " ") {
+          event.preventDefault();
+          device.on = !device.on;
+          update();
+        }
+      });
+
+      group.setAttribute(
+        "aria-label",
+        `${device.name}, ${device.rating}, включено`
+      );
+      group.setAttribute("aria-pressed", "true");
+
+      drawLabel(x + center, y + DEVICE_HEIGHT + 4, device.label);
+    }
+
+    drawBackground();
+
+    for (const row of rows) {
+      let x = START_X;
+
+      for (const device of row.devices) {
+        drawDevice(device, x, row.y);
+        x += device.units * UNIT;
+      }
+    }
+  </script>
+</body>
+</html>

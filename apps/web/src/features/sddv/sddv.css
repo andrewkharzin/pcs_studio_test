@@ -1,97 +1,230 @@
-/* SDVV — векторный экран щита: белый лист, схематичные элементы, цветные проводники. */
+/* SDVV — фронтальный вид щита на белом листе (по мотивам features/SDVV.html). */
 
-.sddv-wrap {
-  background: #f4f5f7;
-  border: 1px solid var(--line);
-  border-radius: 16px;
-  padding: 14px;
+.sddv-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 260px;
+  gap: 16px;
+  align-items: start;
+}
+
+.sddv-sheet {
+  background: #ffffff;
+  border: 1px solid #dce2e7;
+  border-radius: 12px;
+  box-shadow: 0 3px 16px rgba(0, 0, 0, 0.18);
+  padding: 16px 18px 12px;
   overflow: auto;
+  color: #20252a;
+}
+
+.sddv-sheet__head { margin-bottom: 12px; }
+.sddv-sheet__head h1 {
+  margin: 0 0 6px;
+  font-family: var(--font-display);
+  font-size: clamp(18px, 2.2vw, 24px);
+  font-weight: 600;
+  color: #20252a;
+}
+.sddv-sheet__intro {
+  margin: 0;
+  font-size: 12.5px;
+  line-height: 1.45;
+  color: #59636d;
 }
 
 .sddv {
   display: block;
   width: 100%;
+  min-width: 680px;
   height: auto;
   background: #ffffff;
-  border-radius: 8px;
   font-family: var(--font-body);
 }
 
-.sddv-sheet { fill: #ffffff; }
-.sddv-frame { fill: none; stroke: #111827; stroke-width: 1.2; }
-.sddv-title { font-family: var(--font-display); font-size: 20px; font-weight: 600; fill: #111827; }
-.sddv-sub { font-size: 11px; fill: #4b5563; letter-spacing: 0.07em; text-transform: uppercase; }
-.sddv-enclosure { fill: #fcfcfd; stroke: #111827; stroke-width: 1.2; }
-
-.sddv-rail line { stroke: #111827; stroke-width: 2.6; }
-.sddv-rail text { font-size: 9px; fill: #6b7280; letter-spacing: 0.08em; }
+/* DIN-рейки */
+.sddv-rail {
+  fill: #f5f5f5;
+  stroke: #555555;
+  stroke-width: 2;
+}
 
 /* Аппараты */
-.sddv-module { cursor: pointer; }
-.sddv-module__body {
-  fill-opacity: 0.16;
-  stroke: #111827;
-  stroke-width: 1;
-  transition: fill-opacity 0.2s var(--e), stroke-width 0.2s var(--e);
+.sddv-device { cursor: pointer; outline: none; }
+.sddv-body {
+  fill: #ffffff;
+  stroke: #252525;
+  stroke-width: 1.5;
+  transition: fill 0.2s var(--e), stroke 0.2s var(--e), stroke-width 0.2s var(--e);
 }
-.sddv-module:hover .sddv-module__body { fill-opacity: 0.28; }
-.sddv-module.is-active .sddv-module__body { fill-opacity: 0.34; stroke-width: 2; }
-.sddv-trip { stroke: #dc2626; stroke-width: 1.6; fill: none; }
+.sddv-device:hover .sddv-body,
+.sddv-device:focus-visible .sddv-body,
+.sddv-device.is-active .sddv-body {
+  fill: #eff8ff;
+  stroke: #1684c4;
+  stroke-width: 2.5;
+}
+.sddv-device.is-dim { opacity: 0.72; }
 
-/* Проводники */
+.sddv-separator { stroke: #333333; stroke-width: 1.3; }
+.sddv-band { fill: #ef5137; stroke: #333333; stroke-width: 1; }
+
+.sddv-screw circle { fill: #ffffff; stroke: #a1a8ad; stroke-width: 1.2; }
+.sddv-screw line { stroke: #a1a8ad; stroke-width: 1; }
+
+.sddv-device__tag {
+  font-size: 12px;
+  font-weight: 700;
+  fill: #222222;
+  letter-spacing: 0.02em;
+}
+.sddv-device__rating { font-size: 12px; fill: #222222; }
+
+/* Табло реле напряжения и счётчика */
+.sddv-display { fill: #111111; }
+.sddv-display__value {
+  font-family: 'SFMono-Regular', ui-monospace, monospace;
+  font-size: 22px;
+  fill: #ff991c;
+}
+.sddv-display__small {
+  font-family: 'SFMono-Regular', ui-monospace, monospace;
+  font-size: 10px;
+  fill: #ff991c;
+  opacity: 0.85;
+}
+
+/* УЗИП, лампа, рукоятка, кнопка «Тест» */
+.sddv-varistor { fill: #f6a637; stroke: #9b641c; stroke-width: 1; }
+.sddv-lamp { fill: #e9ecef; stroke: #868e96; stroke-width: 1.2; }
+.sddv-lamp[data-on='on'] { fill: #ffd43b; stroke: #f59f00; filter: drop-shadow(0 0 6px rgba(250, 176, 5, 0.8)); }
+.sddv-lever-slot { fill: #777777; stroke: #222222; stroke-width: 1; }
+.sddv-lever { stroke: #222222; stroke-width: 1.2; }
+.sddv-test { fill: #31c94b; stroke: #222222; stroke-width: 1; }
+.sddv-tripped { stroke: #ef2929; }
+
+/* Повёрнутые таблички-сноски с названием линии */
+.sddv-plaque rect { fill: #fff9ef; stroke: #555555; stroke-width: 1; }
+.sddv-plaque text { font-size: 12px; fill: #222222; }
+.sddv-plaque {
+  opacity: 0;
+  animation: sddv-plaque-in 0.45s var(--e) forwards;
+}
+/* Только прозрачность: CSS-transform перебил бы transform-атрибут повёрнутой таблички */
+@keyframes sddv-plaque-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+/* Шины N и PE над рядом аппаратов */
+.sddv-bus {
+  stroke-width: 3;
+  stroke-linecap: round;
+  opacity: 0.9;
+}
+.sddv-bus__label {
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  fill: #4c5963;
+}
+
+/* Проводники: цвет задаётся атрибутом stroke */
 .sddv-wire {
   fill: none;
   stroke-linecap: round;
   stroke-linejoin: round;
-  opacity: 0.82;
   transition: opacity 0.2s var(--e), stroke-width 0.2s var(--e);
 }
-.sddv-wire.is-dim { opacity: 0.1; }
+.sddv-wire.is-dim { opacity: 0.12; }
+.sddv-wire.is-cold { stroke-dasharray: 4 4; opacity: 0.55; }
 .sddv-wire.is-active {
-  opacity: 1;
-  stroke-dasharray: 7 4;
-  animation: sddv-flow 0.75s linear infinite;
+  stroke-dasharray: 8 5;
+  animation: sddv-wire-flow 0.8s linear infinite;
 }
-.sddv-wire.is-cold { stroke-dasharray: 3 3; opacity: 0.4; }
-@keyframes sddv-flow {
-  to { stroke-dashoffset: -11; }
+@keyframes sddv-wire-flow {
+  to { stroke-dashoffset: -13; }
 }
 
-/* Сноски-обозначения: появляются по очереди, как на чертеже */
-.sddv-callout { opacity: 0; animation: sddv-callout-in 0.5s var(--e) forwards; }
-.sddv-callout__leader { stroke: #111827; stroke-width: 0.7; }
-.sddv-callout__label {
-  font-family: var(--font-display);
-  font-size: 8.5px;
-  fill: #111827;
-  letter-spacing: 0.05em;
+/* Легенда под листом */
+.sddv-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 15px;
+  margin: 14px 4px 2px;
+  font-size: 12.5px;
+  color: #5c6770;
 }
-@keyframes sddv-callout-in {
-  from { opacity: 0; transform: translateY(4px); }
-  to { opacity: 1; transform: none; }
+.sddv-legend i {
+  display: inline-block;
+  width: 16px;
+  height: 3px;
+  margin-right: 6px;
+  vertical-align: middle;
+  border-radius: 2px;
 }
 
-/* Легенда */
-.sddv-legend__title {
+/* Карточка устройства */
+.sddv-aside {
+  background: #ffffff;
+  border: 1px solid #dce2e7;
+  border-radius: 12px;
+  box-shadow: 0 3px 16px rgba(0, 0, 0, 0.18);
+  padding: 18px;
+  color: #20252a;
+}
+.sddv-aside h2 {
+  margin: 0 0 16px;
   font-family: var(--font-display);
-  font-size: 10px;
+  font-size: 18px;
   font-weight: 600;
-  letter-spacing: 0.16em;
-  text-transform: uppercase;
-  fill: #6b7280;
 }
-.sddv-legend__item { font-size: 10.5px; fill: #111827; letter-spacing: 0.04em; }
+.sddv-field { margin-bottom: 14px; }
+.sddv-field small {
+  display: block;
+  margin-bottom: 4px;
+  font-size: 10px;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: #78828b;
+}
+.sddv-field strong { font-size: 14px; font-weight: 700; }
+.sddv-field span { font-size: 13px; color: #3d464e; }
 
-.sddv-focus-card rect { fill: #f9fafb; stroke: #111827; stroke-width: 1; }
-.sddv-focus-card__tag { font-family: var(--font-display); font-size: 15px; font-weight: 700; fill: #111827; }
-.sddv-focus-card__name { font-size: 10.5px; fill: #374151; }
-.sddv-focus-card__row { font-size: 10px; fill: #4b5563; letter-spacing: 0.04em; }
+.sddv-status {
+  display: inline-block;
+  padding: 3px 8px;
+  border-radius: 6px;
+  background: #e7f6eb;
+  color: #167336;
+  font-weight: 700;
+  font-size: 12px;
+}
+.sddv-status--off { background: #f1f2f3; color: #626a71; }
 
-/* Штамп */
-.sddv-stamp rect { fill: #ffffff; stroke: #111827; stroke-width: 1.2; }
-.sddv-stamp__row { font-size: 9.5px; fill: #374151; letter-spacing: 0.06em; }
+.sddv-hint {
+  margin: 0 0 10px;
+  font-size: 12.5px;
+  line-height: 1.45;
+  color: #67727c;
+}
 
-/* Окно SDVV без хрома приложения: весь экран — лист */
+/* Панель управления листом */
+.sddv-toolbar { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-bottom: 12px; }
+.sddv-chip {
+  padding: 7px 12px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--ink2);
+  background: var(--card2);
+  transition: 0.2s var(--e);
+  cursor: pointer;
+}
+.sddv-chip.on { color: #fff; border-color: rgba(255, 107, 44, 0.6); background: rgba(255, 107, 44, 0.22); }
+.sddv-toolbar__hint { font-size: 11.5px; color: var(--muted); }
+
+/* Отдельное окно SDVV без хрома приложения */
 .sddv-window { min-height: 100vh; background: #eef0f3; display: grid; grid-template-rows: auto 1fr; }
 .sddv-window__bar {
   display: flex;
@@ -108,28 +241,23 @@
 .sddv-window__acts { display: flex; gap: 8px; align-items: center; margin-left: auto; flex-wrap: wrap; }
 .sddv-window__sheet { padding: 16px; display: grid; align-content: start; }
 
-.sddv-toolbar { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-bottom: 12px; }
-.sddv-chip {
-  padding: 7px 12px;
-  border: 1px solid var(--line);
-  border-radius: 999px;
-  font-size: 11px;
-  font-weight: 600;
-  color: var(--ink2);
-  background: var(--card2);
-  transition: 0.2s var(--e);
-  cursor: pointer;
+@media (max-width: 980px) {
+  .sddv-layout { grid-template-columns: 1fr; }
+  .sddv-aside { grid-row: 1; }
 }
-.sddv-chip.on { color: #fff; border-color: rgba(255, 107, 44, 0.6); background: rgba(255, 107, 44, 0.22); }
 
 @media print {
   .sddv-toolbar,
-  .sddv-window__bar { display: none !important; }
-  .sddv-wrap { border: 0; padding: 0; background: #fff; }
+  .sddv-window__bar,
+  .sddv-aside { display: none !important; }
+  .sddv-layout { display: block; }
+  .sddv-sheet { border: 0; box-shadow: none; padding: 0; }
   .sddv-window { background: #fff; }
+  .sddv-plaque { opacity: 1 !important; animation: none !important; }
+  .sddv-wire.is-active { animation: none; }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .sddv-callout { animation: none; opacity: 1; }
+  .sddv-plaque { animation: none; opacity: 1; }
   .sddv-wire.is-active { animation: none; }
 }
