@@ -90,6 +90,8 @@ Supabase-запросы возвращают пустые наборы.
 - Realtime: `apps/web/src/features/collab/useCollab.ts` (presence).
 - Сохранение: `apps/web/src/features/project/sync.ts` — дебаунс 600 мс и RPC
   `save_project_snapshot` (оптимистичная ревизия, SQLSTATE `40001` при конфликте).
+- Проверка контракта БД после миграций: `supabase/scripts/verify_db_contract.sql` — таблица PASS/FAIL
+  по колонкам, RPC, грантам, RLS-политикам и функциональный прогон снапшота v2 (`ROLLBACK` в конце).
 - Изоляция тенантов: RLS-политики на каждой таблице через `core.is_member` / `core.has_role`;
   составные внешние ключи `(project_id, org_id)` не дают утечь дочерним сущностям.
 - Онбординг: триггер `core.bootstrap_organization` создаёт владельца, триал и счётчик периода.
