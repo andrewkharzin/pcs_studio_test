@@ -1,0 +1,100 @@
+/* Совместная работа: плашка предложенной правки, участники, диалог монтажа. */
+
+/* Плашка «Предложена правка» — над содержимым вкладки проекта */
+.col-banner {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  flex-wrap: wrap;
+  margin-bottom: 16px;
+  padding: 12px 16px;
+  border: 1px solid #5a4620;
+  border-radius: 14px;
+  background: linear-gradient(180deg, rgba(255, 176, 32, 0.14), rgba(255, 176, 32, 0.04));
+  animation: col-banner-in 0.24s var(--e);
+}
+.col-banner--preview {
+  border-color: rgba(255, 107, 44, 0.55);
+  background: linear-gradient(180deg, rgba(255, 107, 44, 0.16), rgba(255, 107, 44, 0.04));
+}
+@keyframes col-banner-in { from { opacity: 0; transform: translateY(-6px); } to { opacity: 1; transform: none; } }
+.col-banner__txt { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; min-width: 0; }
+.col-banner__txt b { font-family: var(--font-display); font-size: 14px; font-weight: 600; }
+.col-banner__meta { font-size: 11.5px; color: var(--muted); }
+.col-banner__err { font-size: 11.5px; color: var(--err); }
+.col-banner__acts { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-left: auto; }
+
+/* Приглашение участника */
+.col-invite { display: flex; gap: 8px; align-items: flex-end; flex-wrap: wrap; margin-bottom: 16px; }
+.col-field { display: grid; gap: 5px; min-width: 190px; }
+.col-field > span { font-size: 9.5px; letter-spacing: 0.13em; text-transform: uppercase; color: var(--muted); }
+.col-field--grow { flex: 1 1 240px; }
+
+/* Список участников */
+.col-people { display: grid; gap: 10px; }
+.col-person {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--card2);
+}
+.col-person__mail { display: grid; gap: 2px; min-width: 180px; flex: 1 1 220px; }
+.col-person__mail b { font-size: 13px; font-weight: 600; overflow-wrap: anywhere; }
+.col-person__mail span { font-size: 10.5px; color: var(--muted); }
+.col-person__acts { display: flex; gap: 8px; align-items: center; margin-left: auto; flex-wrap: wrap; }
+.col-person select { width: auto; padding: 6px 26px 6px 9px; font-size: 11.5px; border-radius: 7px; }
+
+/* Предложенные правки */
+.col-proposals { display: grid; gap: 10px; }
+.col-proposal {
+  display: grid;
+  gap: 8px;
+  padding: 12px 14px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--card2);
+}
+.col-proposal__head { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.col-proposal__head b { font-family: var(--font-display); font-size: 14px; font-weight: 600; }
+.col-proposal__meta { font-size: 11px; color: var(--muted); }
+.col-proposal__summary { font-size: 12.5px; color: var(--ink2); line-height: 1.5; margin: 0; }
+.col-proposal__acts { display: flex; gap: 8px; flex-wrap: wrap; }
+
+/* Диалог с монтажниками */
+.col-chat { display: grid; gap: 12px; }
+.col-msg {
+  display: grid;
+  gap: 6px;
+  padding: 11px 14px;
+  border: 1px solid var(--line);
+  border-left: 3px solid var(--or);
+  border-radius: 12px;
+  background: var(--card2);
+}
+.col-msg--resolved { border-left-color: var(--ok); opacity: 0.72; }
+.col-msg__head { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-size: 11px; color: var(--muted); }
+.col-msg__body { font-size: 12.5px; line-height: 1.55; color: var(--ink2); white-space: pre-wrap; overflow-wrap: anywhere; }
+.col-msg__photo { max-width: min(100%, 340px); border-radius: 10px; border: 1px solid var(--line); }
+.col-msg__acts { display: flex; gap: 8px; flex-wrap: wrap; }
+.col-composer { display: grid; gap: 10px; }
+.col-composer textarea { min-height: 76px; }
+.col-composer__row { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+.col-composer__hint { font-size: 11px; color: var(--muted); }
+
+/* Модалка предложения правки */
+.col-dlg { position: fixed; inset: 0; z-index: 420; display: grid; place-items: center; padding: 20px; background: rgba(8, 10, 12, 0.74); backdrop-filter: blur(6px); }
+.col-dlg__panel { width: min(100%, 520px); background: var(--card); border: 1px solid var(--line); border-radius: 16px; box-shadow: var(--sh); padding: 20px 22px; display: grid; gap: 14px; }
+.col-dlg__panel h2 { margin: 0; font-size: 20px; }
+.col-dlg__foot { display: flex; justify-content: flex-end; gap: 10px; }
+
+@media (prefers-reduced-motion: reduce) {
+  .col-banner { animation: none; }
+}
+@media (max-width: 720px) {
+  .col-banner__acts { margin-left: 0; }
+  .col-person__acts { margin-left: 0; }
+}

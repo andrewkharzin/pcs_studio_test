@@ -75,11 +75,31 @@ function readParams(raw: unknown, fallback: ProjectParams): ProjectParams {
 
 /** Строка projects → модель проекта (панель восстанавливается из layout) */
 export function modelFromRow(row: ProjectRow): ProjectModel {
-  const model = createEmptyModel(row.id)
-  model.params = { ...readParams(row.params, model.params), name: row.name || model.params.name }
-  model.revision = row.revision
+  return modelFromSnapshot({
+    id: row.id,
+    params: row.params,
+    layout: row.layout,
+    revision: row.revision,
+    name: row.name,
+  })
+}
 
-  const layout = projectLayoutSchema.safeParse(row.layout)
+/**
+ * Снапшот (params + layout) → модель. Используется и для проекта из БД,
+ * и для предложенной правки: preview в студии строится тем же разбором.
+ */
+export function modelFromSnapshot(input: {
+  id: string
+  params: unknown
+  layout: unknown
+  revision: number
+  name?: string
+}): ProjectModel {
+  const model = createEmptyModel(input.id)
+  model.params = { ...readParams(input.params, model.params), name: input.name || model.params.name }
+  model.revision = input.revision
+
+  const layout = projectLayoutSchema.safeParse(input.layout)
   if (layout.success) {
     model.panel = { ...createDefaultPanelConfig(), ...layout.data.panel }
     model.devices = layout.data.devices

@@ -1,8 +1,12 @@
 import { addFloor, addRoom, createDemoModel, createEmptyModel, type ProjectModel } from '@nocturne/core'
-import { Button, Pill } from '@nocturne/ui'
-import { useCallback, useEffect } from 'react'
+import { Button, Hint, Pill } from '@nocturne/ui'
+import { useCallback, useEffect, useState } from 'react'
 import { Outlet, useNavigate, useParams } from 'react-router-dom'
 import { fetchProject, saveProjectSnapshot } from '@/entities/projects/api'
+import { ProposalBanner } from '@/features/collab/ProposalBanner'
+import { SubmitProposalDialog } from '@/features/collab/SubmitProposalDialog'
+import { useProjectAccess } from '@/features/collab/useProjectAccess'
+import { useRemoteProjectSync } from '@/features/collab/useRemoteProjectSync'
 import { modelFromRow, toSnapshot } from '@/features/project/persist'
 import { useProject } from '@/features/project/store'
 import { isSupabaseConfigured } from '@/shared/lib/supabase'
@@ -13,11 +17,29 @@ export function ProjectLayout() {
   const { projectId } = useParams<{ projectId: string }>()
   const navigate = useNavigate()
   const dirty = useProject((s) => s.dirty)
+  const writeMode = useProject((s) => s.writeMode)
   const load = useProject((s) => s.load)
   const mutate = useProject((s) => s.mutate)
   const markSaved = useProject((s) => s.markSaved)
   const undo = useProject((s) => s.undo)
   const redo = useProject((s) => s.redo)
+
+  const { access, loading: accessLoading } = useProjectAccess(projectId ?? null)
+  useRemoteProjectSync(projectId ?? null)
+
+  const [proposalOpen, setProposalOpen] = useState(false)
+  const [notice, setNotice] = useState<string | null>(null)
+
+  // Попытка править в режиме «только просмотр» — объясняем, почему ничего не произошло
+  useEffect(() => {
+    const handler = () => {
+      setNotice('Только просмотр: у вашей роли нет прав на изменение конфигурации')
+      window.setTimeout(() => setNotice(null), 3200)
+    }
+    window.addEventListener('nocturne:readonly-block', handler)
+    return () => window.removeEventListener('nocturne:readonly-block', handler)
+  }, [])
+
 
   useEffect(() => {
     if (!projectId) return
@@ -68,6 +90,11 @@ export function ProjectLayout() {
       console.warn('[project] сохранение не удалось', error)
     }
   }, [markSaved])
+
+  const openSddv = useCallback(() => {
+    if (projectId === undefined) return
+    window.open(`/sddv/${projectId}`, '_blank', 'noopener,noreferrer')
+  }, [projectId])
 
   const menus: Menu[] = [
     {
@@ -145,15 +172,39 @@ export function ProjectLayout() {
         <div className="wrap">
           <ProjectTabs />
           <div className="hact">
-            <Pill tone={dirty ? 'warn' : 'ok'}>{dirty ? 'Есть изменения' : 'Сохранено'}</Pill>
-            <Button variant="ghost" size="sm" onClick={undo}>
-              Отменить
-            </Button>
-            <Button variant="ghost" size="sm" onClick={redo}>
-              Вернуть
-            </Button>
-            <Button variant="ghost" size="sm" onClick={() => void save()}>
-              Сохранить
+            {writeMode === 'direct' ? (
+              <Pill tone={dirty ? 'warn' : 'ok'}>{dirty ? 'Есть изменения' : 'Сохранено'}</Pill>
+            ) : writeMode === 'proposal' ? (
+              <Pill tone="warn">Правки на утверждение</Pill>
+            ) : (
+              <Pill tone={access.canView ? 'warn' : 'err'}>{access.canView ? 'Только просмотр' : 'Нет доступа'}</Pill>
+            )}
+
+            {writeMode !== 'readonly' && (
+              <>
+                <Button variant="ghost" size="sm" onClick={undo}>
+                  Отменить
+                </Button>
+                <Button variant="ghost" size="sm" onClick={redo}>
+                  Вернуть
+                </Button>
+              </>
+            )}
+
+            {writeMode === 'direct' && (
+              <Button variant="ghost" size="sm" onClick={() => void save()}>
+                Сохранить
+              </Button>
+            )}
+
+            {writeMode === 'proposal' && projectId !== undefined && (
+              <Button size="sm" onClick={() => setProposalOpen(true)}>
+                Предложить правку
+              </Button>
+            )}
+
+            <Button variant="ghost" size="sm" onClick={openSddv}>
+              SDVV ↗
             </Button>
             <Button size="sm" onClick={() => window.print()}>
               Печать
@@ -163,8 +214,24 @@ export function ProjectLayout() {
       </header>
       <MenuBar menus={menus} />
       <main className="wrap pad">
+        {notice !== null && <Hint tone="warn">{notice}</Hint>}
+        {!accessLoading && !access.canView && isSupabaseConfigured && (
+          <Hint tone="warn">
+            Проект недоступен вашей учётной записи. Попросите администратора пригласить вас на нужную почту — приглашение
+            подхватится при следующем входе.
+          </Hint>
+        )}
+        <ProposalBanner projectId={projectId ?? null} access={access} />
         <Outlet />
       </main>
+
+      {proposalOpen && projectId !== undefined && (
+        <SubmitProposalDialog
+          projectId={projectId}
+          onClose={() => setProposalOpen(false)}
+          onSubmitted={() => setNotice('Правка отправлена администратору проекта')}
+        />
+      )}
     </>
   )
 }

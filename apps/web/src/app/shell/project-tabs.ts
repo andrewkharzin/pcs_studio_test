@@ -10,7 +10,10 @@ export const PROJECT_TABS: readonly ProjectTab[] = [
   { id: 'panel', label: 'Щит CAD', num: 3 },
   { id: 'sim', label: 'Симулятор', num: 4 },
   { id: 'scheme', label: 'Схема', num: 5 },
-  { id: 'cables', label: 'Кабели', num: 6 },
-  { id: 'catalog', label: 'Номенклатура', num: 7 },
-  { id: 'report', label: 'Отчёт', num: 8 },
+  { id: 'sddv', label: 'SDVV', num: 6 },
+  { id: 'cables', label: 'Кабели', num: 7 },
+  { id: 'catalog', label: 'Номенклатура', num: 8 },
+  { id: 'collab', label: 'Команда', num: 9 },
+  { id: 'journal', label: 'Журнал', num: 10 },
+  { id: 'report', label: 'Отчёт', num: 11 },
 ]

@@ -185,6 +185,86 @@ export type SiteBlockRow = {
   updated_at: string
 }
 
+/** Проектная роль приглашённого участника (миграция 0017) */
+export type ProjectRole = 'viewer' | 'editor' | 'installer'
+export type ProjectCollaboratorStatus = 'invited' | 'active' | 'revoked'
+export type ProposalStatus = 'pending' | 'approved' | 'rejected' | 'rolled_back'
+export type ProjectEventSeverity = 'info' | 'ok' | 'warn' | 'err'
+
+export type ProjectCollaboratorRow = {
+  id: string
+  project_id: string
+  org_id: string
+  email: string
+  user_id: string | null
+  role: ProjectRole
+  status: ProjectCollaboratorStatus
+  invited_by: string | null
+  invited_at: string
+  accepted_at: string | null
+}
+
+export type ProjectProposalRow = {
+  id: string
+  project_id: string
+  org_id: string
+  title: string
+  summary: string
+  base_revision: number
+  params: Json | null
+  layout: Json
+  status: ProposalStatus
+  author: string | null
+  author_email: string | null
+  reviewed_by: string | null
+  reviewed_at: string | null
+  review_note: string | null
+  applied_revision: number | null
+  snapshot_before: Json | null
+  created_at: string
+  updated_at: string
+}
+
+export type ProjectCommentRow = {
+  id: string
+  project_id: string
+  org_id: string
+  author: string | null
+  author_email: string | null
+  author_role: string | null
+  body: string
+  device_tag: string | null
+  photo_path: string | null
+  resolved: boolean
+  created_at: string
+}
+
+export type ProjectEventRow = {
+  id: number
+  project_id: string
+  org_id: string
+  kind: string
+  severity: ProjectEventSeverity
+  message: string
+  actor: string | null
+  actor_email: string | null
+  payload: Json
+  created_at: string
+}
+
+/** Строка RPC my_project_access: права текущего пользователя в проекте */
+export type ProjectAccessRow = {
+  can_view: boolean
+  can_write: boolean
+  can_propose: boolean
+  can_approve: boolean
+  can_comment: boolean
+  project_role: string | null
+  org_role: string | null
+  revision: number
+}
+
+
 /** Строка RPC admin_list_users: пользователь SaaS и его организации */
 export type AdminUserRow = {
   user_id: string
@@ -222,6 +302,10 @@ export type Database = {
       usage_counters: DbTable<UsageCounterRow>
       plan_limits: DbTable<PlanLimitRow>
       site_blocks: DbTable<SiteBlockRow>
+      project_collaborators: DbTable<ProjectCollaboratorRow>
+      project_proposals: DbTable<ProjectProposalRow>
+      project_comments: DbTable<ProjectCommentRow>
+      project_events: DbTable<ProjectEventRow>
     }
     Views: { [key in never]: never }
     Functions: {
@@ -288,6 +372,66 @@ export type Database = {
           p_blocked: boolean
         }
         Returns: undefined
+      }
+      my_project_access: {
+        Args: { p_project: string }
+        Returns: ProjectAccessRow[]
+      }
+      claim_project_invites: {
+        Args: Record<string, never>
+        Returns: number
+      }
+      invite_project_collaborator: {
+        Args: { p_project: string; p_email: string; p_role: string }
+        Returns: string
+      }
+      set_project_collaborator_role: {
+        Args: { p_collaborator: string; p_role: string }
+        Returns: undefined
+      }
+      revoke_project_collaborator: {
+        Args: { p_collaborator: string }
+        Returns: undefined
+      }
+      submit_project_proposal: {
+        Args: {
+          p_project: string
+          p_title: string
+          p_layout: Json
+          p_summary?: string
+          p_params?: Json | null
+          p_base_revision?: number | null
+        }
+        Returns: string
+      }
+      approve_project_proposal: {
+        Args: { p_proposal: string }
+        Returns: number
+      }
+      reject_project_proposal: {
+        Args: { p_proposal: string; p_note?: string | null }
+        Returns: undefined
+      }
+      rollback_project_proposal: {
+        Args: { p_proposal: string }
+        Returns: number
+      }
+      add_project_comment: {
+        Args: {
+          p_project: string
+          p_body: string
+          p_device_tag?: string | null
+          p_photo_path?: string | null
+        }
+        Returns: string
+      }
+      set_project_comment_resolved: {
+        Args: { p_comment: string; p_resolved?: boolean }
+        Returns: undefined
+      }
+      project_events_list: {
+        Args: { p_project: string; p_limit?: number; p_offset?: number }
+        Returns: ProjectEventRow[]
       }
     }
     Enums: { [key in never]: never }

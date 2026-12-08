@@ -1,0 +1,135 @@
+/* SDVV — векторный экран щита: белый лист, схематичные элементы, цветные проводники. */
+
+.sddv-wrap {
+  background: #f4f5f7;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  padding: 14px;
+  overflow: auto;
+}
+
+.sddv {
+  display: block;
+  width: 100%;
+  height: auto;
+  background: #ffffff;
+  border-radius: 8px;
+  font-family: var(--font-body);
+}
+
+.sddv-sheet { fill: #ffffff; }
+.sddv-frame { fill: none; stroke: #111827; stroke-width: 1.2; }
+.sddv-title { font-family: var(--font-display); font-size: 20px; font-weight: 600; fill: #111827; }
+.sddv-sub { font-size: 11px; fill: #4b5563; letter-spacing: 0.07em; text-transform: uppercase; }
+.sddv-enclosure { fill: #fcfcfd; stroke: #111827; stroke-width: 1.2; }
+
+.sddv-rail line { stroke: #111827; stroke-width: 2.6; }
+.sddv-rail text { font-size: 9px; fill: #6b7280; letter-spacing: 0.08em; }
+
+/* Аппараты */
+.sddv-module { cursor: pointer; }
+.sddv-module__body {
+  fill-opacity: 0.16;
+  stroke: #111827;
+  stroke-width: 1;
+  transition: fill-opacity 0.2s var(--e), stroke-width 0.2s var(--e);
+}
+.sddv-module:hover .sddv-module__body { fill-opacity: 0.28; }
+.sddv-module.is-active .sddv-module__body { fill-opacity: 0.34; stroke-width: 2; }
+.sddv-trip { stroke: #dc2626; stroke-width: 1.6; fill: none; }
+
+/* Проводники */
+.sddv-wire {
+  fill: none;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  opacity: 0.82;
+  transition: opacity 0.2s var(--e), stroke-width 0.2s var(--e);
+}
+.sddv-wire.is-dim { opacity: 0.1; }
+.sddv-wire.is-active {
+  opacity: 1;
+  stroke-dasharray: 7 4;
+  animation: sddv-flow 0.75s linear infinite;
+}
+.sddv-wire.is-cold { stroke-dasharray: 3 3; opacity: 0.4; }
+@keyframes sddv-flow {
+  to { stroke-dashoffset: -11; }
+}
+
+/* Сноски-обозначения: появляются по очереди, как на чертеже */
+.sddv-callout { opacity: 0; animation: sddv-callout-in 0.5s var(--e) forwards; }
+.sddv-callout__leader { stroke: #111827; stroke-width: 0.7; }
+.sddv-callout__label {
+  font-family: var(--font-display);
+  font-size: 8.5px;
+  fill: #111827;
+  letter-spacing: 0.05em;
+}
+@keyframes sddv-callout-in {
+  from { opacity: 0; transform: translateY(4px); }
+  to { opacity: 1; transform: none; }
+}
+
+/* Легенда */
+.sddv-legend__title {
+  font-family: var(--font-display);
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  fill: #6b7280;
+}
+.sddv-legend__item { font-size: 10.5px; fill: #111827; letter-spacing: 0.04em; }
+
+.sddv-focus-card rect { fill: #f9fafb; stroke: #111827; stroke-width: 1; }
+.sddv-focus-card__tag { font-family: var(--font-display); font-size: 15px; font-weight: 700; fill: #111827; }
+.sddv-focus-card__name { font-size: 10.5px; fill: #374151; }
+.sddv-focus-card__row { font-size: 10px; fill: #4b5563; letter-spacing: 0.04em; }
+
+/* Штамп */
+.sddv-stamp rect { fill: #ffffff; stroke: #111827; stroke-width: 1.2; }
+.sddv-stamp__row { font-size: 9.5px; fill: #374151; letter-spacing: 0.06em; }
+
+/* Окно SDVV без хрома приложения: весь экран — лист */
+.sddv-window { min-height: 100vh; background: #eef0f3; display: grid; grid-template-rows: auto 1fr; }
+.sddv-window__bar {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+  padding: 10px 16px;
+  background: #121417;
+  color: #edf0f3;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+}
+.sddv-window__bar b { font-family: var(--font-display); font-size: 14px; font-weight: 600; }
+.sddv-window__bar span { font-size: 11px; color: #9aa3af; letter-spacing: 0.06em; text-transform: uppercase; }
+.sddv-window__acts { display: flex; gap: 8px; align-items: center; margin-left: auto; flex-wrap: wrap; }
+.sddv-window__sheet { padding: 16px; display: grid; align-content: start; }
+
+.sddv-toolbar { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-bottom: 12px; }
+.sddv-chip {
+  padding: 7px 12px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--ink2);
+  background: var(--card2);
+  transition: 0.2s var(--e);
+  cursor: pointer;
+}
+.sddv-chip.on { color: #fff; border-color: rgba(255, 107, 44, 0.6); background: rgba(255, 107, 44, 0.22); }
+
+@media print {
+  .sddv-toolbar,
+  .sddv-window__bar { display: none !important; }
+  .sddv-wrap { border: 0; padding: 0; background: #fff; }
+  .sddv-window { background: #fff; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sddv-callout { animation: none; opacity: 1; }
+  .sddv-wire.is-active { animation: none; }
+}

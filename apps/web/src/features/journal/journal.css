@@ -1,0 +1,61 @@
+/* Журнал работ: таймлайн событий проекта, пригодный для печати в документацию. */
+
+.jrn { display: grid; gap: 16px; }
+.jrn__head { flex-wrap: wrap; }
+.jrn__head .acts { display: flex; gap: 8px; flex-wrap: wrap; }
+
+.jrn__filters { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.jrn__chip {
+  padding: 7px 12px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  color: var(--ink2);
+  background: rgba(0, 0, 0, 0.22);
+  transition: 0.2s var(--e);
+  cursor: pointer;
+}
+.jrn__chip:hover { border-color: var(--or); color: var(--or2); }
+.jrn__chip.on {
+  color: #fff;
+  border-color: rgba(255, 107, 44, 0.6);
+  background: linear-gradient(180deg, rgba(255, 107, 44, 0.24), rgba(255, 107, 44, 0.06));
+}
+.jrn__hint { font-size: 11px; color: var(--muted); }
+
+.jrn__list { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; }
+.jrn__item {
+  display: grid;
+  grid-template-columns: 150px 1fr;
+  gap: 14px;
+  padding: 11px 12px;
+  border-left: 2px solid var(--line);
+  border-radius: 0 10px 10px 0;
+  transition: background 0.2s var(--e);
+}
+.jrn__item:hover { background: rgba(255, 255, 255, 0.025); }
+.jrn__item--ok { border-left-color: var(--ok); }
+.jrn__item--warn { border-left-color: var(--warn); }
+.jrn__item--err { border-left-color: var(--err); }
+.jrn__time { font-size: 11px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.jrn__body { display: grid; gap: 5px; min-width: 0; }
+.jrn__message { font-size: 12.5px; line-height: 1.5; color: var(--ink2); overflow-wrap: anywhere; }
+.jrn__meta { display: flex; align-items: center; gap: 8px; font-size: 10.5px; color: var(--muted); flex-wrap: wrap; }
+
+/* Печать: журнал как часть проектной документации (белый лист, без хрома) */
+@media print {
+  .jrn__head .acts,
+  .jrn__filters { display: none !important; }
+  .jrn,
+  .jrn__message,
+  .jrn__time,
+  .jrn__meta { color: #111 !important; }
+  .jrn__item { border-left-color: #999 !important; page-break-inside: avoid; }
+  .panel { border: 1px solid #ddd !important; box-shadow: none !important; background: #fff !important; }
+}
+
+@media (max-width: 620px) {
+  .jrn__item { grid-template-columns: 1fr; gap: 5px; }
+}

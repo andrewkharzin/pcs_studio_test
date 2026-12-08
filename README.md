@@ -11,7 +11,7 @@ Web-based CAD system for designing electrical panel schematics.
 apps/
 └─ web/                     # Vite + React 19 SPA
    ├─ src/app/              # роутер, shell (AppShell, ProjectLayout, табы, меню)
-   ├─ src/features/         # object, circuits, panel, simulator, scheme, cables, catalog, report, admin
+   ├─ src/features/         # object, circuits, panel, simulator, scheme, sddv, cables, catalog, collab, journal, report, admin
    ├─ src/entities/         # типизированные запросы к таблицам Supabase
    ├─ src/shared/           # lib (supabase, форматтеры), hooks
    └─ src/workers/          # scheme.worker.ts, pdf.worker.ts
@@ -30,7 +30,7 @@ ui_template.html            # исходный HTML-прототип дизай�
 implement_plan.txt          # архитектурный план
 ```
 
-> Миграции SQL — `supabase/migrations/0001…0016`: домен в схеме `core`, каталог в `catalog`,
+> Миграции SQL — `supabase/migrations/0001…0017`: домен в схеме `core`, каталог в `catalog`,
 > биллинг в `billing`, а `public` — API-слой (updatable views + RPC). Сид — `supabase/seed.sql`.
 > После `supabase migration up` перегенерируйте типы: `pnpm db:types`.
 
@@ -81,7 +81,7 @@ Supabase-запросы возвращают пустые наборы.
 
 | Схема | Содержимое |
 | --- | --- |
-| `core` | `organizations`, `memberships`, `projects`, `floors`, `rooms`, `consumers`, `circuits`, `project_devices`, `project_revisions`, `test_protocols`, `exports`, `share_links`, `audit_log` |
+| `core` | `organizations`, `memberships`, `projects`, `floors`, `rooms`, `consumers`, `circuits`, `project_devices`, `project_revisions`, `test_protocols`, `exports`, `share_links`, `audit_log`, `project_collaborators`, `project_proposals`, `project_comments`, `project_events` |
 | `catalog` | `brands`, `skus`, `sku_equivalents` (глобальные + тенантные артикулы) |
 | `billing` | `subscriptions`, `usage_counters`, `plan_limits` |
 | `public` | API-слой PostgREST: `security_invoker`-представления с теми же именами + RPC |
@@ -187,7 +187,57 @@ update auth.users
 схема и RLS — `supabase/migrations/0001…0011`, оптимистические ревизии — RPC
 `save_project_snapshot` (история в `core.project_revisions`).
 
-## Дальше по плану
+## Совместная работа, журнал и SDVV
+
+Миграция `0017` добавляет приглашённых участников с проектными ролями, очередь предложенных
+правок с утверждением/откатом, диалог с монтажниками (включая фото) и «умный» журнал работ.
+Все записи идут через SECURITY DEFINER RPC — клиент не может подделать автора, статус правки
+или организацию; чтение — представления `public` под RLS (`core.can_view_project`).
+
+| Роль | Что можно |
+| --- | --- |
+| `owner` / `admin` организации | Полный доступ: утверждение и откат правок, приглашения, роли |
+| `engineer` организации | Прямые правки схем и щита (как раньше), комментарии, предложения |
+| `editor` (приглашённый) | Готовит правки локально, отправляет на утверждение, комментирует |
+| `installer` (приглашённый) | Просмотр + комментарии, фото работ, диалог с инженером |
+| `viewer` (приглашённый) | Только просмотр: схемы, щит, отчёты, журнал |
+
+- Таблицы: `core.project_collaborators` (почта, роль, статус), `core.project_proposals`
+  (снапшот `params`/`layout`, `base_revision`, `snapshot_before` для откатa),
+  `core.project_comments` (аппарат, фото, resolved), `core.project_events` (журнал).
+- Приглашение связывается с пользователем по email при входе — RPC `claim_project_invites`
+  (клиент вызывает её перед чтением прав). Доступ к проекту даёт политика
+  `projects_select_collaborator`.
+- Правки: `submit_project_proposal` → `approve_project_proposal` (применяет снапшот, поднимает
+  ревизию и пишет `snapshot_before`) → при необходимости `rollback_project_proposal`
+  (возвращает состояние до утверждения, тоже новой ревизией — история не теряется).
+- Плашка «Предложена правка» — `apps/web/src/features/collab/ProposalBanner.tsx`: превью
+  подменяет модель в сторе и блокирует запись (`writeMode: 'readonly'`), утверждение
+  перечитывает проект из БД.
+- Режимы записи стора: `direct` (сохраняется сразу), `proposal` (правки не пишутся в проект,
+  уходят на утверждение), `readonly` (мутации блокируются, UI объясняет причину).
+- Журнал: триггеры пишут `project_events` на приглашения, смену ролей, предложения, решения,
+  комментарии и ревизии снапшотов. Раздел `/app/p/:id/journal` — фильтры, печать и CSV.
+- Realtime: `core.projects`, `project_collaborators`, `project_proposals`, `project_comments`,
+  `project_events` в публикации `supabase_realtime`; клиент — `features/collab/useProjectRealtime.ts`
+  (дебаунс 250 мс, `supabase.removeChannel` при размонтировании). Открытый проект подхватывает
+  изменения коллег, если у него нет несохранённых правок и превью (`useRemoteProjectSync`).
+- Фото работ: бакет `project-photos` (закрытый, путь `<project_id>/<uuid>-<имя>`), политики
+  Storage проверяют доступ через `core.can_view_project` / `core.can_comment_project`.
+
+### SDVV — Simple Dynamic Vector View
+
+Векторный экран щита для вывода на монитор/ТВ (`/app/p/:id/sddv` и отдельное окно
+`/sddv/:projectId` без хрома приложения):
+
+- белый лист «как чертёж»: рамка, штамп, DIN-рейки, схематичные символы аппаратов, цветные
+  проводники (`WIRE_NET_META`), легенда и карточка выбранного аппарата;
+- сноски-обозначения появляются каскадом (CSS-анимация с задержкой), при наведении/клике
+  подсвечиваются связи аппарата (`is-active` / `is-dim`), аварийные аппараты помечены крестом;
+- отдельное окно подписано на Realtime строки проекта и перерисовывает лист при каждом
+  сохранении снапшота (и после утверждения правки), печать — через `window.print()`.
+
+
 
 1. pgTAP-тесты изоляции тенантов в CI и генерация типов (`pnpm db:types`).
 2. PDF через Edge Function `render-pdf` + очередь `core.exports`.
