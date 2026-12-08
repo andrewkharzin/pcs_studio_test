@@ -229,6 +229,12 @@ export function SddvCanvas({ model, showCallouts = true, showWires = true }: Sdd
               onMouseEnter={() => setHoverId(module.id)}
               onMouseLeave={() => setHoverId(null)}
               onClick={() => setPinnedId((current) => (current === module.id ? null : module.id))}
+              onKeyDown={(event) => {
+                if (event.key === 'Enter' || event.key === ' ') setPinnedId(module.id)
+              }}
+              role="button"
+              tabIndex={0}
+              aria-label={`${module.tag} · ${module.name}`}
             >
               <rect
                 className="sddv-module__body"
