@@ -5,10 +5,12 @@ import {
   convertUnitValue,
   kindForCategory,
   mergeComponent,
+  parseComponentName,
   parseNumeric,
   specFromRow,
   type ComponentSpec,
 } from '../components'
+import { basePriceFromGross, clientPrice, grossPrice } from '../pricing'
 
 const breaker: ComponentSpec = {
   category: 'breaker',
@@ -130,3 +132,59 @@ describe('совместимость с панелью', () => {
     expect(canonicalUnit('widthModules')).toBe('modules')
   })
 })
+
+describe('parseComponentName (SUBPART02)', () => {
+  it('разбирает артикул EKF: AV-6 1P 10A (B) 6kA', () => {
+    const parsed = parseComponentName('AV-6 1P 10A (B) 6kA')
+    expect(parsed.sku).toBe('AV-6')
+    expect(parsed.poles).toBe(1)
+    expect(parsed.ratedCurrentA).toBe(10)
+    expect(parsed.curve).toBe('B')
+    expect(parsed.breakingCapacityKa).toBe(6)
+  })
+
+  it('понимает слитную запись C16 и кА отдельно', () => {
+    const parsed = parseComponentName('Автомат C16 1P 6кА')
+    expect(parsed.ratedCurrentA).toBe(16)
+    expect(parsed.curve).toBe('C')
+    expect(parsed.poles).toBe(1)
+    expect(parsed.breakingCapacityKa).toBe(6)
+  })
+
+  it('достаёт уставку и тип УЗО', () => {
+    const parsed = parseComponentName('УЗО 40А 30мА 2P тип A')
+    expect(parsed.ratedCurrentA).toBe(40)
+    expect(parsed.diffMa).toBe(30)
+    expect(parsed.poles).toBe(2)
+    expect(parsed.rcdType).toBe('A')
+  })
+
+  it('переводит ширину из миллиметров в модули', () => {
+    const parsed = parseComponentName('Клемма 54мм 1M')
+    expect(parsed.widthModules).toBe(1)
+  })
+
+  it('не ломается на пустой строке', () => {
+    expect(parseComponentName('')).toEqual({})
+  })
+})
+
+describe('цены: база без НДС и цена клиента', () => {
+  it('выделает базовую цену из цены с НДС', () => {
+    expect(basePriceFromGross(120, 0.2)).toBe(100)
+    expect(basePriceFromGross(100, 0.2, 'base')).toBe(100)
+  })
+
+  it('считает цену с НДС из базы', () => {
+    expect(grossPrice(100, 0.2)).toBe(120)
+  })
+
+  it('цена клиента: бренд, скидка и НДС', () => {
+    expect(clientPrice(100)).toBe(120)
+    expect(clientPrice(100, { discountPct: 15 })).toBe(102)
+    expect(clientPrice(100, { brandMult: 1.35 })).toBe(162)
+    expect(clientPrice(100, { brandMult: 1.35, discountPct: 10 })).toBe(145.8)
+    expect(clientPrice(100, { vatRate: 0 })).toBe(100)
+  })
+})
+

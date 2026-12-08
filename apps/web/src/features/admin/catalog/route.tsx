@@ -1,15 +1,17 @@
 import { useState } from 'react'
 import { CanonicalTable } from './CanonicalTable'
 import { ImportPanel } from './ImportPanel'
+import { ImportWizard } from './ImportWizard'
 import { MappingsPanel } from './MappingsPanel'
 import './catalog.css'
 
-type Step = 'canonical' | 'mappings' | 'import'
+type Step = 'canonical' | 'mappings' | 'wizard' | 'journal'
 
 const STEPS: ReadonlyArray<{ id: Step; label: string }> = [
   { id: 'canonical', label: 'Эталонный каталог' },
   { id: 'mappings', label: 'Маппинги' },
-  { id: 'import', label: 'Импорт прайса' },
+  { id: 'wizard', label: 'Мастер импорта' },
+  { id: 'journal', label: 'Журнал импорта' },
 ]
 
 /**
@@ -46,7 +48,8 @@ export function Component() {
 
       {step === 'canonical' && <CanonicalTable />}
       {step === 'mappings' && <MappingsPanel />}
-      {step === 'import' && <ImportPanel />}
+      {step === 'wizard' && <ImportWizard />}
+      {step === 'journal' && <ImportPanel />}
     </div>
   )
 }

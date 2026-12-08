@@ -178,7 +178,8 @@ export function componentProblems(spec: ComponentSpec): string[] {
   const poles = spec.poles ?? null
   if (poles !== null && (poles < 1 || poles > 4)) problems.push('Число полюсов 1…4')
 
-  if (['breaker', 'rcbo', 'rcd'].includes(category) && (spec.breakingCapacityKa ?? 0) <= 0) {
+  // кА нужны для аппаратов защиты от сверхтока; у УЗО (rcd) параметр необязателен
+  if (['breaker', 'rcbo'].includes(category) && (spec.breakingCapacityKa ?? 0) <= 0) {
     problems.push('Укажите отключающую способность, кА')
   }
 
@@ -192,7 +193,77 @@ export function componentProblems(spec: ComponentSpec): string[] {
   return problems
 }
 
-/** Строка эффективного каталога → спецификация для расчёта (поля уже слиты) */
+/** Разобранное название производителя (зеркало `catalog.parse_component_name`) */
+export interface ParsedComponentName {
+  sku?: string
+  ratedCurrentA?: number
+  poles?: number
+  curve?: 'B' | 'C' | 'D'
+  breakingCapacityKa?: number
+  widthModules?: number
+  diffMa?: number
+  rcdType?: 'A' | 'AC' | 'B'
+}
+
+function firstMatch(name: string, pattern: RegExp): string | undefined {
+  const match = name.match(pattern)
+  return match?.[1]
+}
+
+function toNumber(value: string | undefined): number | undefined {
+  if (value === undefined) return undefined
+  const parsed = Number(value)
+  return Number.isFinite(parsed) ? parsed : undefined
+}
+
+/**
+ * Regex-разбор названия прайса (SUBPART02): «AV-6 1P 10A (B) 6kA» →
+ * артикул, ток, полюса, кривая, кА, модули, уставка УЗО.
+ * Тот же набор правил, что в `catalog.parse_component_name` (БД) — для превью в UI.
+ */
+export function parseComponentName(name: string): ParsedComponentName {
+  const text = (name ?? '').toUpperCase().replace(/,/g, '.')
+  if (text.trim() === '') return {}
+
+  const result: ParsedComponentName = {}
+
+  const currentExplicit = firstMatch(text, /([0-9]{1,4}(?:\.[0-9]+)?)\s*(?:A|А|АМП)(?:[^A-ZА-Я0-9]|$)/)
+  if (currentExplicit !== undefined) result.ratedCurrentA = toNumber(currentExplicit)
+
+  const curve = firstMatch(text, /(?:^|[^A-ZА-Я])([BCD])(?:[^A-ZА-Я]|$)/)
+  if (curve === 'B' || curve === 'C' || curve === 'D') result.curve = curve
+
+  if (result.ratedCurrentA === undefined) {
+    const fromCurve = text.match(/([BCD])\s?([0-9]{1,4})(?![0-9])(?!\s*(?:KA|КА|MA|МА))/)
+    if (fromCurve !== null) result.ratedCurrentA = toNumber(fromCurve[2])
+  }
+
+  const ka = firstMatch(text, /([0-9]{1,2}(?:\.[0-9]+)?)\s*(?:KA|КА)(?:[^A-ZА-Я]|$)/)
+  if (ka !== undefined) result.breakingCapacityKa = toNumber(ka)
+
+  const width = firstMatch(text, /(?:^|[^A-ZА-Я0-9])([0-9]{1,2})\s*(?:M|МОД|МОДУЛ)(?:[^A-ZА-Я]|$)/)
+  if (width !== undefined) result.widthModules = toNumber(width)
+
+  if (result.widthModules === undefined) {
+    const mm = firstMatch(text, /([0-9]{2,3})\s*(?:ММ|MM)(?:[^A-ZА-Я]|$)/)
+    if (mm !== undefined) result.widthModules = Math.max(1, Math.round((toNumber(mm) ?? 0) / 18))
+  }
+
+  const diff = firstMatch(text, /([0-9]{2,3})\s*(?:MA|МА)(?:[^A-ZА-Я]|$)/)
+  if (diff !== undefined) result.diffMa = toNumber(diff)
+
+  const poles = firstMatch(text, /(?:^|[^A-ZА-Я0-9])([1-4])\s*[PР](?:[^A-ZА-Я0-9]|$)/)
+  if (poles !== undefined) result.poles = toNumber(poles)
+
+  const rcdType = firstMatch(text, /ТИП\s*(AC|A|B)(?:[^A-ZА-Я]|$)/)
+  if (rcdType !== undefined) result.rcdType = rcdType as ParsedComponentName['rcdType']
+
+  const sku = firstMatch(text, /(?:^|[^A-ZА-Я0-9])([A-ZА-Я]{1,6}[-/]?[0-9]{1,6}[A-ZА-Я0-9./-]*)/)
+  if (sku !== undefined) result.sku = sku
+
+  return result
+}
+
 export function specFromRow(row: {
   category: string
   rated_current_a: number | null

@@ -30,7 +30,7 @@ ui_template.html            # исходный HTML-прототип дизай�
 implement_plan.txt          # архитектурный план
 ```
 
-> Миграции SQL — `supabase/migrations/0001…0018`: домен в схеме `core`, каталог в `catalog`,
+> Миграции SQL — `supabase/migrations/0001…0019`: домен в схеме `core`, каталог в `catalog`,
 > биллинг в `billing`, а `public` — API-слой (updatable views + RPC). Сид — `supabase/seed.sql`.
 > После `supabase migration up` перегенерируйте типы: `pnpm db:types`.
 
@@ -82,7 +82,7 @@ Supabase-запросы возвращают пустые наборы.
 | Схема | Содержимое |
 | --- | --- |
 | `core` | `organizations`, `memberships`, `projects`, `floors`, `rooms`, `consumers`, `circuits`, `project_devices`, `project_revisions`, `test_protocols`, `exports`, `share_links`, `audit_log`, `project_collaborators`, `project_proposals`, `project_comments`, `project_events` |
-| `catalog` | `brands`, `skus`, `sku_equivalents` (глобальные + тенантные артикулы), `categories`, `canonical_components`, `manufacturer_mappings`, `import_batches`, `user_components` |
+| `catalog` | `brands`, `skus`, `sku_equivalents` (глобальные + тенантные артикулы), `categories`, `canonical_components`, `manufacturer_mappings`, `import_batches`, `import_staging`, `user_components` |
 | `billing` | `subscriptions`, `usage_counters`, `plan_limits` |
 | `public` | API-слой PostgREST: `security_invoker`-представления с теми же именами + RPC |
 
@@ -233,9 +233,36 @@ update auth.users
 ### Интерфейсы
 | Маршрут | Что делает |
 | --- | --- |
-| `/app/admin/catalog` | **Контур А**: эталон с фильтрами и публикацией/снятием, очередь брака, визуальный редактор маппингов, импорт прайса из JSON/CSV + журнал батчей |
+| `/app/admin/catalog` | **Контур А**: эталон с фильтрами и публикацией/снятием, очередь брака, визуальный редактор маппингов, **мастер импорта** (drag&drop колонок → staging → очередь валидации) и журнал батчей |
 | `/app/admin/moderation` | **Контур Б**: очередь компонентов организаций, «одобрить / одобрить + в общую / отклонить / в архив» |
-| `/app/p/:id/catalog` | Студия: эффективный каталог (эталон + свои) и форма своего компонента с live-валидацией и привязкой к эталону |
+| `/app/p/:id/catalog` | Студия: эффективный каталог (эталон + свои), базовая цена и цена клиента со скидкой, форма своего компонента с live-валидацией |
+
+### Двухэтапный импорт прайсов (SUBPART02)
+
+Тяжёлую работу выполняет БД — в стеке нет Node-бэкенда, а добавлять `exceljs`/`BullMQ` не понадобилось:
+
+| Этап | Что происходит |
+| --- | --- |
+| 1. Staging | `catalog_stage_rows(batch, rows)` — сырые строки (JSONB) чанками по 200 попадают в `catalog.import_staging` без нормализации; ничего не теряется, интерфейс не блокируется |
+| 2. Transform | `catalog_transform_staging(batch)` — регекс-парсер названий, нормализация по маппингу, валидатор и поиск аналога; невалидные строки → `needs_review` |
+| 3. Очередь | `catalog_staging_list` / `catalog_update_staging` / `catalog_reject_staging` / `catalog_attach_staging` — ручные правки, подсказки «на что похоже», привязка к эталону |
+| 4. Приём | `catalog_accept_staging(batch)` — принятые строки становятся черновиками эталона, дальше обычная публикация |
+
+- **Регекс-парсер** `catalog.parse_component_name` (+ TS-зеркало `parseComponentName` в ядре):
+  `AV-6 1P 10A (B) 6kA` → артикул `AV-6`, ток 10 А, полюса 1, кривая B, 6 кА;
+  `УЗО 40А 30мА 2P тип A` → 40 А, уставка 30 мА, 2P, тип A; ширина из мм → модули (18 мм).
+- **Сопоставление** вместо `npm-fuzzy` — `pg_trgm` (расширение уже стоит) + совпадение характеристик:
+  `catalog.suggest_base(name, sku, limit, category, current, poles, ka)`; score ≥ 0.9 — авто-привязка к эталону.
+- **Валидация** — zod-схемы строки staging в `@nocturne/schema` (`importRowSchema`, `parsedComponentSchema`,
+  `stagingRowSchema`, `stagingEditSchema`) плюс единый валидатор физики (БД ↔ `@nocturne/core`).
+- **React только для правил и разбора ошибок**: экран «Маппинг колонок» с перетаскиванием колонок
+  (HTML5 DnD, без библиотек), превью файла и «Очередь валидации».
+- **Цены**: в каталоге хранится базовая цена без НДС (`price_base`, `vat_rate`, триггер держит `price`
+  с НДС в согласии), а цена клиента считается на лету — `clientPrice(base, { vatRate, discountPct, brandMult })`.
+  Смена скидочной политики не требует переимпорта прайса.
+- **Excel (.xlsx) сознательно не поддержан**: парсинг ZIP/XML требует новой зависимости. При необходимости
+  это отдельный шаг — `exceljs` в Edge Function (потоковое чтение) + тот же staging; формат входа сейчас —
+  CSV с заголовком или JSON-массив.
 
 Проверки: `tsc`, `oxlint`, `vite build`, тесты ядра (`components.test.ts` — 16 тестов на конверсии,
 слияние и валидацию) плюс SQL-прогон ETL/модерации и RLS-изоляции на живом проекте.

@@ -262,6 +262,22 @@ export async function publishComponents(input: { batchId?: string | null; ids?: 
   return typeof data === 'number' ? data : 0
 }
 
+/** Создаёт черновик импорта (батч) для двухэтапного пайплайна staging */
+export async function createImportBatch(input: {
+  brand: string
+  mapping: string
+  file?: string
+}): Promise<string> {
+  if (!isSupabaseConfigured) throw new Error(NOT_CONFIGURED)
+  const { data, error } = await supabase.rpc('catalog_create_import_batch', {
+    p_brand: input.brand,
+    p_mapping: input.mapping,
+    p_file: input.file ?? 'manual.json',
+  })
+  if (error) throw error
+  return String(data ?? '')
+}
+
 /** Импорт: создаём батч под маппинг и сразу заливаем строки (ETL-движок в БД) */
 export async function runImport(input: {
   brand: string

@@ -300,6 +300,9 @@ export type CanonicalComponentRow = {
   created_by: string | null
   created_at: string
   updated_at: string
+  /** Базовая цена без НДС — цена клиента считается на лету */
+  price_base: number | null
+  vat_rate: number
 }
 
 export type ManufacturerMappingRow = {
@@ -358,6 +361,8 @@ export type UserComponentRow = {
   created_by: string | null
   created_at: string
   updated_at: string
+  price_base: number | null
+  vat_rate: number
 }
 
 /** Строка RPC catalog_effective_components: эталон + оверрайды организации */
@@ -376,11 +381,39 @@ export type EffectiveComponentRow = {
   poles: number | null
   diff_ma: number | null
   price: number
+  price_base: number | null
+  vat_rate: number
   currency: string
   status: string
   is_verified: boolean
   problems: Json
   updated_at: string
+}
+
+/** Строка staging-слоя импорта (SUBPART02) */
+export type ImportStagingRow = {
+  id: string
+  batch_id: string
+  row_index: number
+  raw: Json
+  parsed: Json
+  match_score: number | null
+  matched_component_id: string | null
+  problems: Json
+  status: string
+  edited: Json | null
+  note: string | null
+  created_at: string
+  updated_at: string
+}
+
+/** Строка RPC catalog_suggest_base: подсказка привязки к эталону */
+export type BaseSuggestionRow = {
+  id: string
+  sku: string
+  name: string
+  category: string
+  score: number
 }
 
 /** Строка RPC catalog_issues: компонент эталона, не прошедший валидацию */
@@ -440,6 +473,7 @@ export type Database = {
       catalog_user_components: DbTable<UserComponentRow>
       catalog_mappings: DbTable<ManufacturerMappingRow>
       catalog_import_batches: DbTable<ImportBatchRow>
+      catalog_staging: DbTable<ImportStagingRow>
     }
     Views: { [key in never]: never }
     Functions: {
@@ -641,6 +675,50 @@ export type Database = {
       catalog_issues: {
         Args: { p_limit?: number }
         Returns: CatalogIssueRow[]
+      }
+      catalog_stage_rows: {
+        Args: { p_batch: string; p_rows: Json }
+        Returns: number
+      }
+      catalog_transform_staging: {
+        Args: { p_batch: string }
+        Returns: Json
+      }
+      catalog_staging_list: {
+        Args: { p_batch: string; p_status?: string | null; p_limit?: number; p_offset?: number }
+        Returns: ImportStagingRow[]
+      }
+      catalog_update_staging: {
+        Args: { p_id: string; p_edited: Json }
+        Returns: string
+      }
+      catalog_reject_staging: {
+        Args: { p_id: string; p_note?: string | null }
+        Returns: undefined
+      }
+      catalog_attach_staging: {
+        Args: { p_id: string; p_component: string | null }
+        Returns: undefined
+      }
+      catalog_accept_staging: {
+        Args: { p_batch: string }
+        Returns: Json
+      }
+      catalog_suggest_base: {
+        Args: {
+          p_name: string
+          p_sku?: string | null
+          p_limit?: number
+          p_category?: string | null
+          p_current?: number | null
+          p_poles?: number | null
+          p_ka?: number | null
+        }
+        Returns: BaseSuggestionRow[]
+      }
+      catalog_parse_name: {
+        Args: { p_name: string }
+        Returns: Json
       }
     }
     Enums: { [key in never]: never }

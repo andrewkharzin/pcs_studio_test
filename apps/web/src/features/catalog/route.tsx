@@ -1,7 +1,7 @@
 import { Button, EmptyState, Hint, Panel, Tag } from '@nocturne/ui'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import type { CatalogCategoryRow, EffectiveComponentRow, UserComponentRow } from '@nocturne/schema'
-import { componentProblems, mergeComponent, parseNumeric, type ComponentSpec } from '@nocturne/core'
+import { componentProblems, clientPrice, mergeComponent, parseNumeric, type ComponentSpec } from '@nocturne/core'
 import {
   deleteUserComponent,
   describeCatalogError,
@@ -92,6 +92,7 @@ export function Component() {
   const [canonical, setCanonical] = useState<CanonicalComponentRow[]>([])
   const [category, setCategory] = useState('')
   const [search, setSearch] = useState('')
+  const [discount, setDiscount] = useState('0')
   const [form, setForm] = useState<FormState>(EMPTY_FORM)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -242,6 +243,15 @@ export function Component() {
             aria-label="Поиск по каталогу"
             onChange={(event) => setSearch(event.target.value)}
           />
+          <label className="xs" style={{ display: 'grid', gap: 4 }}>
+            Скидка клиента, %
+            <input
+              value={discount}
+              style={{ width: 90 }}
+              aria-label="Скидка клиента, проценты"
+              onChange={(event) => setDiscount(event.target.value)}
+            />
+          </label>
         </div>
 
         {effective.length === 0 ? (
@@ -257,7 +267,7 @@ export function Component() {
                   <th>Компонент</th>
                   <th>Источник</th>
                   <th>Параметры</th>
-                  <th>Цена</th>
+                  <th>База / клиенту</th>
                   <th>Статус</th>
                 </tr>
               </thead>
@@ -279,7 +289,17 @@ export function Component() {
                       {row.rated_current_a ?? '—'} А · {row.breaking_capacity_ka ?? '—'} кА · {row.width_modules ?? '—'}M
                       {row.diff_ma !== null ? ` · ${row.diff_ma} мА` : ''}
                     </td>
-                    <td className="mono">{row.price} ₽</td>
+                    <td className="mono" style={{ fontSize: 11.5 }}>
+                      {row.price_base ?? '—'} ₽
+                      <div className="xs">
+                        клиенту{' '}
+                        {clientPrice(row.price_base ?? row.price, {
+                          vatRate: row.vat_rate,
+                          discountPct: parseNumeric(discount) ?? 0,
+                        })}{' '}
+                        ₽
+                      </div>
+                    </td>
                     <td>
                       <Tag tone={STATUS_TONE[row.status] ?? 'default'}>
                         {STATUS_LABEL[row.status] ?? row.status}
