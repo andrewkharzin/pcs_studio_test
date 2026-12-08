@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useSearchParams } from 'react-router-dom'
 import { CanonicalTable } from './CanonicalTable'
 import { ImportPanel } from './ImportPanel'
 import { ImportWizard } from './ImportWizard'
@@ -14,12 +14,25 @@ const STEPS: ReadonlyArray<{ id: Step; label: string }> = [
   { id: 'journal', label: 'Журнал импорта' },
 ]
 
+function isStep(value: string | null): value is Step {
+  return value !== null && (['canonical', 'mappings', 'wizard', 'journal'] as const).includes(value as Step)
+}
+
 /**
  * Контур А админки: глобальный каталог (feat02).
  * Импорт → маппинг → нормализация → публикация, плюс очередь брака.
+ * Шаг хранится в адресе (`?step=wizard`), чтобы на него можно было ссылаться из палитры.
  */
 export function Component() {
-  const [step, setStep] = useState<Step>('canonical')
+  const [params, setParams] = useSearchParams()
+  const stepParam = params.get('step')
+  const currentStep: Step = isStep(stepParam) ? stepParam : 'canonical'
+
+  const changeStep = (next: Step) => {
+    const params = new URLSearchParams(window.location.search)
+    params.set('step', next)
+    setParams(params, { replace: true })
+  }
 
   return (
     <div className="stack">
@@ -37,19 +50,19 @@ export function Component() {
           <button
             key={item.id}
             type="button"
-            className={step === item.id ? 'on' : ''}
-            aria-pressed={step === item.id}
-            onClick={() => setStep(item.id)}
+            className={currentStep === item.id ? 'on' : ''}
+            aria-pressed={currentStep === item.id}
+            onClick={() => changeStep(item.id)}
           >
             {item.label}
           </button>
         ))}
       </div>
 
-      {step === 'canonical' && <CanonicalTable />}
-      {step === 'mappings' && <MappingsPanel />}
-      {step === 'wizard' && <ImportWizard />}
-      {step === 'journal' && <ImportPanel />}
+      {currentStep === 'canonical' && <CanonicalTable />}
+      {currentStep === 'mappings' && <MappingsPanel />}
+      {currentStep === 'wizard' && <ImportWizard />}
+      {currentStep === 'journal' && <ImportPanel />}
     </div>
   )
 }

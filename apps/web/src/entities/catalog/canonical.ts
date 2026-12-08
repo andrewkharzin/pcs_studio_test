@@ -66,6 +66,18 @@ export interface ImportOutcome {
   report: Json
 }
 
+/** Счётчики эталона для дашборда админки */
+export async function countCanonical(): Promise<{ total: number; active: number }> {
+  if (!isSupabaseConfigured) return { total: 0, active: 0 }
+
+  const [all, published] = await Promise.all([
+    supabase.from('canonical_components').select('id', { count: 'exact', head: true }),
+    supabase.from('canonical_components').select('id', { count: 'exact', head: true }).eq('is_active', true),
+  ])
+
+  return { total: all.count ?? 0, active: published.count ?? 0 }
+}
+
 export async function fetchCategories(): Promise<CatalogCategoryRow[]> {
   if (!isSupabaseConfigured) return []
   const { data, error } = await supabase

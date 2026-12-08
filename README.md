@@ -11,7 +11,7 @@ Web-based CAD system for designing electrical panel schematics.
 apps/
 └─ web/                     # Vite + React 19 SPA
    ├─ src/app/              # роутер, shell (AppShell, ProjectLayout, табы, меню)
-   ├─ src/features/         # object, circuits, panel, simulator, scheme, sddv, cables, catalog, collab, journal, report, admin
+   ├─ src/features/         # object, circuits, panel, simulator, scheme, sddv, cables, catalog, collab, journal, report, admin (shell, каталог, модерация, дашборд, настройки)
    ├─ src/entities/         # типизированные запросы к таблицам Supabase
    ├─ src/shared/           # lib (supabase, форматтеры), hooks
    └─ src/workers/          # scheme.worker.ts, pdf.worker.ts
@@ -131,10 +131,37 @@ Supabase-запросы возвращают пустые наборы.
 
 | Маршрут | Что делает |
 | --- | --- |
-| `/app/admin/users` | Список пользователей (поиск по email, пагинация), роли в организациях, блокировка входа |
-| `/app/admin/catalog` | Эталонный каталог: публикация/снятие, очередь брака, маппинги, импорт прайсов |
+| `/app/admin` | **Shell админки**: collapsible-сайдбар с группами, хлебные крошки, палитра ⌘K, быстрые действия, тема, профиль |
+| `/app/admin/dashboard` | KPI (пользователи, организации, эталон, модерация), график активности и последние события |
+| `/app/admin/users` | DataTable: сортировка, фильтр статуса, пагинация, выбор строк и массовая блокировка; состояние в URL |
+| `/app/admin/catalog` | Эталонный каталог: публикация/снятие, очередь брака, маппинги, мастер импорта, журнал батчей |
 | `/app/admin/moderation` | Модерация компонентов организаций, публикация в общую библиотеку |
 | `/app/admin/landing` | Статические блоки главной страницы: текст, акцент, публикация, сброс к значению из кода |
+| `/app/admin/settings` | Профиль, тема интерфейса, горячие клавиши, диагностика подключения |
+
+### Админ-панель: SaaS-shell
+
+Панель собрана по принципам Linear/Stripe Dashboard, но на **существующей дизайн-системе**
+(`@nocturne/ui` + CSS-переменные): Tailwind, shadcn/ui, TanStack Query/Table и recharts не добавлялись —
+правило «никаких новых зависимостей без согласования». Что реализовано из стратегии `features/adminui.md`:
+
+- **Sidebar**: группы «Обзор / Доступ / Каталог / Контент / Система», workspace-карточка, сворачивание
+  в иконки с сохранением в `localStorage`, мобильный режим — выезжающая панель.
+- **Topbar**: хлебные крошки, кнопка поиска (`⌘K`), быстрые действия, переключатель темы, «?» — шорткаты.
+- **Command palette** (`⌘K`): поиск по разделам и действиям, `↑↓`/`Enter`/`Esc`, `role="listbox"`/`aria-selected`.
+- **Keyboard-first**: `g d` / `g u` / `g c` / `g m` / `g l` / `g s` — переходы, `?` — шорткаты; в полях ввода не перехватываются.
+- **Тема**: `data-admin-theme` на `<html>`, светлая палитра переопределяет переменные только под `.adm-shell`
+  (студия и лендинг остаются тёмными), выбор персистится.
+- **DataTable**: toolbar → таблица → пагинация, сортировка по клику на заголовок, выбор строк и массовые действия,
+  skeleton-заготовки и пустое состояние с CTA; URL-state страницы — `useSearchParams` (аналог `nuqs`).
+- **Dashboard**: KPI-карточки с дельтой и спарклайном, график активности на чистом SVG (аналог recharts),
+  последние события (пользователи + импорты) и быстрые действия.
+- **Settings**: вертикальные вкладки — профиль (сессия), внешний вид (тема, компактный сайдбар),
+  горячие клавиши, диагностика (хост Supabase, claim, ответ `is_platform_admin`).
+
+Если нужен именно стек из `adminui.md` (Tailwind + shadcn + React Query + TanStack Table + recharts + nuqs + sonner),
+это отдельная задача с согласованием зависимостей и миграцией стилей — текущая реализация повторяет UX,
+а не библиотеки.
 
 Признак администратора — claim `app_metadata.nocturne_role = "admin"`. `app_metadata` меняется только
 через `service_role`, поэтому клиент подделать его не может (`core.is_platform_admin()`):

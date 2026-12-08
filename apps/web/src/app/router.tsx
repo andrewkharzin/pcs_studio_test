@@ -23,11 +23,13 @@ export const router = createBrowserRouter([
         path: 'admin',
         lazy: () => import('@/features/admin/route'),
         children: [
-          { index: true, element: <Navigate to="users" replace /> },
+          { index: true, element: <Navigate to="dashboard" replace /> },
+          { path: 'dashboard', lazy: () => import('@/features/admin/dashboard/route') },
           { path: 'users', lazy: () => import('@/features/admin/users/route') },
           { path: 'catalog', lazy: () => import('@/features/admin/catalog/route') },
           { path: 'moderation', lazy: () => import('@/features/admin/moderation/route') },
           { path: 'landing', lazy: () => import('@/features/admin/landing/route') },
+          { path: 'settings', lazy: () => import('@/features/admin/settings/route') },
         ],
       },
       {
