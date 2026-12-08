@@ -77,3 +77,14 @@
   .adm-mem { flex-wrap: wrap; }
   .adm-mem__name { min-width: 0; flex: 1 1 100%; }
 }
+
+/* Диагностика отказа в доступе: проект, claim из JWT, ответ RPC */
+.adm-diag { border: 1px solid var(--line); border-radius: 12px; padding: 14px 16px; background: var(--card); }
+.adm-diag dl { display: grid; grid-template-columns: minmax(150px, auto) 1fr; gap: 8px 16px; margin: 0; }
+.adm-diag dt { font-size: 10px; letter-spacing: 0.12em; text-transform: uppercase; color: var(--muted); }
+.adm-diag dd { margin: 0; font-size: 12.5px; color: var(--ink2); overflow-wrap: anywhere; }
+@media (max-width: 620px) {
+  .adm-diag dl { grid-template-columns: 1fr; gap: 4px; }
+  .adm-diag dt { margin-top: 6px; }
+}
+

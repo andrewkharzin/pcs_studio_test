@@ -45,19 +45,29 @@ export interface AdminOrg {
   members: number
 }
 
-let adminCache: Promise<boolean> | null = null
+let adminCache: Promise<PlatformAdminState> | null = null
 
-/** Признак платформенного админа: кэшируем, чтобы не дёргать RPC на каждый переход */
-export function fetchIsPlatformAdmin(): Promise<boolean> {
-  if (!isSupabaseConfigured) return Promise.resolve(true)
+/** Результат проверки прав: признак админа + причина отказа для диагностики */
+export interface PlatformAdminState {
+  isAdmin: boolean
+  error: string | null
+}
+
+/**
+ * Признак платформенного админа: кэшируем, чтобы не дёргать RPC на каждый переход.
+ * Ошибку не глотаем — экран админки показывает её как причину отказа
+ * (404 = миграция 0015 не применена в том проекте, куда смотрит фронт).
+ */
+export function fetchPlatformAdmin(): Promise<PlatformAdminState> {
+  if (!isSupabaseConfigured) return Promise.resolve({ isAdmin: true, error: null })
   if (adminCache !== null) return adminCache
 
   const request = Promise.resolve(supabase.rpc('is_platform_admin')).then(({ data, error }) => {
-    if (error) {
+    if (error !== null) {
       adminCache = null
-      throw error
+      return { isAdmin: false, error: describeAdminError(error) }
     }
-    return data === true
+    return { isAdmin: data === true, error: null }
   })
 
   adminCache = request

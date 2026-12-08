@@ -19,7 +19,7 @@ function sessionBadge(status: AuthStatus): SessionBadge {
 }
 
 export function AppShell() {
-  const gate = usePlatformAdmin()
+  const { gate } = usePlatformAdmin()
   const status = useAuth((s) => s.status)
   const viewer = useAuth((s) => s.viewer)
   const session = sessionBadge(status)
