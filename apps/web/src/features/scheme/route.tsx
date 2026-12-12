@@ -8,6 +8,8 @@ interface SchemeResponse {
 
 export function Component() {
   const derived = useProject((s) => s.derived)
+  const name = useProject((s) => s.model.params.name)
+  const phases = useProject((s) => s.model.params.phases)
   const [svg, setSvg] = useState('')
   const timer = useRef<number | undefined>(undefined)
 
@@ -25,10 +27,10 @@ export function Component() {
   useEffect(() => {
     window.clearTimeout(timer.current)
     timer.current = window.setTimeout(() => {
-      worker.postMessage({ model: derived, width: 860, theme: 'dark' })
+      worker.postMessage({ model: derived, width: 860, theme: 'dark', title: name, phases })
     }, 120)
     return () => window.clearTimeout(timer.current)
-  }, [derived, worker])
+  }, [derived, worker, name, phases])
 
   useEffect(() => () => worker.terminate(), [worker])
 

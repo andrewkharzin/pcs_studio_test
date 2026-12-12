@@ -1,4 +1,13 @@
-import { createEmptyModel, type Circuit, type Consumer, type Floor, type ObjectType, type ProjectModel, type Room } from './model'
+import {
+  createEmptyModel,
+  type Circuit,
+  type Consumer,
+  type Floor,
+  type ObjectType,
+  type ProjectModel,
+  type ProjectParams,
+  type Room,
+} from './model'
 
 /**
  * Шаблоны объектов «ведения проектов»: дом по этажам, квартира по комнатам,
@@ -27,6 +36,12 @@ export interface ObjectTemplate {
   rooms: Room[]
   consumers: Consumer[]
   circuits: Circuit[]
+}
+
+export interface CreateObjectOptions extends ObjectTemplateOptions {
+  id: string
+  /** Инженерные параметры паспорта: фазы, ввод, IP, мощность и т.д. */
+  params?: Partial<ProjectParams>
 }
 
 const KIND_OBJECT_TYPE: Record<ObjectKind, ObjectType> = {
@@ -128,7 +143,7 @@ export function createObjectTemplate(options: ObjectTemplateOptions): ObjectTemp
 
 
 /** Новый проект из шаблона: паспорт + структура, без демо-данных */
-export function createObjectModel(options: ObjectTemplateOptions & { id: string }): ProjectModel {
+export function createObjectModel(options: CreateObjectOptions): ProjectModel {
   const model = createEmptyModel(options.id)
   const template = createObjectTemplate(options)
 
@@ -141,6 +156,11 @@ export function createObjectModel(options: ObjectTemplateOptions & { id: string 
   if (options.kind === 'tech') {
     model.params.ip = 'IP54'
     model.params.entry = 'cable'
+  }
+
+  // Параметры из мастера создания перекрывают шаблонные умолчания
+  if (options.params !== undefined) {
+    model.params = { ...model.params, ...options.params, name: options.name }
   }
 
   model.floors = template.floors

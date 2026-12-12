@@ -29,6 +29,23 @@ describe('шаблоны объектов', () => {
     expect(model.rooms.map((room) => room.name)).toEqual(['Комната 1', 'Комната 2', 'Комната 3', 'Комната 4'])
   })
 
+  it('мастер создания перекрывает инженерные параметры шаблона', () => {
+    const model = createObjectModel({
+      id: 'p2b',
+      name: 'Квартира с электроплитой',
+      kind: 'flat',
+      rooms: 2,
+      params: { phases: 3, powerKw: 21, earth: 'TN-S', ip: 'IP31', cos: 0.92, demandFactor: 0.85 },
+    })
+    expect(model.params.name).toBe('Квартира с электроплитой')
+    expect(model.params.phases).toBe(3)
+    expect(model.params.powerKw).toBe(21)
+    expect(model.params.earth).toBe('TN-S')
+    expect(model.params.ip).toBe('IP31')
+    expect(model.params.cos).toBe(0.92)
+    expect(model.params.demandFactor).toBe(0.85)
+  })
+
   it('техпомещение — одна комната без этажа', () => {
     const model = createObjectModel({ id: 'p3', name: 'Щитовая', kind: 'tech' })
     expect(model.params.objectType).toBe('tech')

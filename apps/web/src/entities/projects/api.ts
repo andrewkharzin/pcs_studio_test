@@ -20,11 +20,52 @@ export async function fetchProject(id: string): Promise<ProjectRow | null> {
   return data
 }
 
+export type ProjectStatus = 'draft' | 'review' | 'approved' | 'archived'
+
+/** Переименование проекта (список и карточка управления) */
 export async function renameProject(id: string, name: string): Promise<void> {
   if (!isSupabaseConfigured) return
   const { error } = await supabase.from('projects').update({ name }).eq('id', id)
   if (error) throw error
 }
+
+/** Смена жизненного цикла: черновик → на проверке → согласован / архив */
+export async function updateProjectStatus(id: string, status: ProjectStatus): Promise<void> {
+  if (!isSupabaseConfigured) return
+  const { error } = await supabase.from('projects').update({ status }).eq('id', id)
+  if (error) throw error
+}
+
+/** Мягкое удаление: проект уходит из выборки, но остаётся в истории */
+export async function deleteProject(id: string): Promise<void> {
+  if (!isSupabaseConfigured) return
+  const { error } = await supabase.from('projects').update({ deleted_at: new Date().toISOString() }).eq('id', id)
+  if (error) throw error
+}
+
+/** Копия проекта с чистой историей ревизий — для типовых объектов */
+export async function duplicateProject(id: string, name: string): Promise<ProjectRow | null> {
+  if (!isSupabaseConfigured) return null
+  const source = await fetchProject(id)
+  if (source === null) return null
+  const { data, error } = await supabase
+    .from('projects')
+    .insert({
+      org_id: source.org_id,
+      name,
+      object_type: source.object_type,
+      params: source.params,
+      layout: source.layout,
+      core_version: source.core_version,
+      revision: 1,
+      status: 'draft',
+    })
+    .select('*')
+    .maybeSingle()
+  if (error) throw error
+  return data
+}
+
 
 /** Сохраняет снапшот модели через RPC с проверкой ревизии (публичная обёртка core). */
 export async function saveProjectSnapshot(id: string, snapshot: ProjectSnapshot): Promise<number> {

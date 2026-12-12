@@ -5,6 +5,8 @@ export interface SchemeWorkerRequest {
   model: ModelDerived
   width?: number
   theme?: 'dark' | 'light'
+  title?: string
+  phases?: 1 | 3
 }
 
 export interface SchemeWorkerResponse {
@@ -17,6 +19,6 @@ const scope = self as unknown as {
 }
 
 scope.onmessage = (event) => {
-  const { model, width, theme } = event.data
-  scope.postMessage({ svg: renderSingleLineSVG(model, { width, theme }) })
+  const { model, width, theme, title, phases } = event.data
+  scope.postMessage({ svg: renderSingleLineSVG(model, { width, theme, title, phases }) })
 }

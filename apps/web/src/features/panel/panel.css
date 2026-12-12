@@ -112,3 +112,5 @@
 .cad-wire button:hover { text-decoration: underline; }
 
 .cad-sticker-prev { width: 94px; height: 30px; flex: none; }
+
+.cad-seg button:disabled { opacity: 0.38; cursor: not-allowed; }

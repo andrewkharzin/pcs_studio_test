@@ -66,7 +66,8 @@ export function Component() {
   )
   const panel = useMemo(() => buildPanel(model, derived, simInput), [model, derived, simInput])
 
-  const [viewMode, setViewMode] = useState<PanelViewMode>('iso')
+  // Half-3D временно отключён: редактор работает в ортогональном 2D-плане.
+  const viewMode: PanelViewMode = '2d'
   const [tool, setTool] = useState<PanelTool>('select')
   const [wireColor, setWireColor] = useState<WireNet>('L1')
   const [wireSec, setWireSec] = useState(2.5)
@@ -382,10 +383,10 @@ export function Component() {
         </div>
         <div className="acts">
           <div className="cad-seg">
-            <button type="button" className={viewMode === '2d' ? 'on--or' : ''} onClick={() => setViewMode('2d')}>
+            <button type="button" className="on--or" aria-pressed="true">
               2D план
             </button>
-            <button type="button" className={viewMode === 'iso' ? 'on--or' : ''} onClick={() => setViewMode('iso')}>
+            <button type="button" disabled title="Half-3D временно отключён">
               Half-3D
             </button>
           </div>

@@ -64,6 +64,11 @@ function Screw({ x, y }: { x: number; y: number }) {
   )
 }
 
+/** Короткая подпись для узких 1M-корпусов */
+function clipFaceText(value: string, limit: number): string {
+  return value.length > limit ? `${value.slice(0, limit - 1)}…` : value
+}
+
 /** Внутренности корпуса: табло реле/счётчика, варисторы УЗИП, рукоятка, кнопка «Тест» */
 function DeviceFace({
   module,
@@ -78,13 +83,23 @@ function DeviceFace({
 }) {
   const center = width / 2
   const kind = module.kind
+  const units = Math.max(1, module.modules)
+  const tripped = module.state === 'tripped'
+  const testable = kind === 'rcd' || kind === 'rcbo'
 
   if (kind === 'relay') {
     return (
       <g className="sddv-face">
-        <rect className="sddv-display" x={8} y={78} width={width - 16} height={32} rx={2} />
-        <text className="sddv-display__value" x={center} y={102} textAnchor="middle">
-          {on ? Math.round(voltageV).toString() : '—'}
+        <rect className="sddv-display" x={6} y={76} width={Math.max(0, width - 12)} height={34} rx={2} />
+        <text className="sddv-display__small" x={center} y={88} textAnchor="middle">
+          {on ? 'U' : 'OFF'}
+        </text>
+        <text className="sddv-display__value" x={center} y={103} textAnchor="middle">
+          {on ? `${Math.round(voltageV)}` : '—'}
+        </text>
+        <circle className="sddv-status-led" cx={9} cy={120} r={2.6} data-state={on ? 'on' : 'off'} />
+        <text className="sddv-face__tech" x={center} y={123} textAnchor="middle">
+          {clipFaceText(module.rating, 12)}
         </text>
       </g>
     )
@@ -93,23 +108,46 @@ function DeviceFace({
   if (kind === 'meter') {
     return (
       <g className="sddv-face">
-        <rect className="sddv-display" x={8} y={76} width={width - 16} height={36} rx={2} />
-        <text className="sddv-display__small" x={center} y={94} textAnchor="middle">
+        <rect className="sddv-display" x={6} y={74} width={Math.max(0, width - 12)} height={42} rx={2} />
+        <text className="sddv-display__small" x={center} y={88} textAnchor="middle">
           кВт·ч
         </text>
-        <text className="sddv-display__value" x={center} y={110} textAnchor="middle">
+        <text className="sddv-display__value" x={center} y={104} textAnchor="middle">
           {on ? '0.00' : '—'}
+        </text>
+        <circle className="sddv-pulse-led" cx={9} cy={121} r={2.4} data-on={on ? 'on' : 'off'} />
+        <text className="sddv-face__tech" x={center} y={124} textAnchor="middle">
+          {clipFaceText(module.rating, 12)}
         </text>
       </g>
     )
   }
 
   if (kind === 'spd') {
+    const cartridges = Math.max(1, Math.min(4, units))
+    const step = Math.max(8, (width - 14) / cartridges)
     return (
       <g className="sddv-face">
-        {[0, 1].map((index) => (
-          <rect key={index} className="sddv-varistor" x={center - 12 + index * 13} y={80} width={5} height={30} />
-        ))}
+        {Array.from({ length: cartridges }, (_, index) => {
+          const x = 7 + index * step
+          return (
+            <g key={index}>
+              <rect className="sddv-varistor" x={x} y={78} width={Math.max(5, step - 4)} height={34} rx={1.5} />
+              <rect
+                className="sddv-varistor__window"
+                x={x + Math.max(1, (step - 4) / 2 - 2)}
+                y={84}
+                width={4}
+                height={7}
+                rx={1}
+                data-good={on ? 'yes' : 'no'}
+              />
+            </g>
+          )
+        })}
+        <text className="sddv-face__tech" x={center} y={123} textAnchor="middle">
+          T2 · {clipFaceText(module.rating, 8)}
+        </text>
       </g>
     )
   }
@@ -117,19 +155,125 @@ function DeviceFace({
   if (kind === 'lamp') {
     return (
       <g className="sddv-face">
-        <circle className="sddv-lamp" cx={center} cy={96} r={10} data-on={on ? 'on' : 'off'} />
+        {(['L1', 'L2', 'L3'] as const).map((phase, index) => (
+          <g key={phase}>
+            <text className="sddv-face__phase" x={center - 7} y={88 + index * 13} textAnchor="end">
+              {phase}
+            </text>
+            <circle
+              className={`sddv-lamp sddv-lamp--${phase.toLowerCase()}`}
+              cx={center + 6}
+              cy={84 + index * 13}
+              r={4.4}
+              data-on={on ? 'on' : 'off'}
+            />
+          </g>
+        ))}
       </g>
     )
   }
 
-  const testable = kind === 'rcd' || kind === 'rcbo'
+  if (kind === 'contactor') {
+    return (
+      <g className="sddv-face">
+        <rect className="sddv-coil" x={center - 13} y={74} width={26} height={16} rx={2} />
+        <text className="sddv-coil__label" x={center} y={85} textAnchor="middle">
+          A1·A2
+        </text>
+        <circle className="sddv-contact-pin" cx={center - 9} cy={101} r={3} />
+        <circle className="sddv-contact-pin" cx={center + 9} cy={101} r={3} />
+        <line
+          className="sddv-contact-arm"
+          x1={center - 7}
+          y1={100}
+          x2={center + 8}
+          y2={tripped ? 95 : 108}
+        />
+        <text className="sddv-face__tech" x={center} y={123} textAnchor="middle">
+          {on ? 'замкнут' : 'разомкнут'}
+        </text>
+      </g>
+    )
+  }
+
+  if (kind === 'timer') {
+    return (
+      <g className="sddv-face">
+        <circle className="sddv-clock" cx={center - 9} cy={90} r={7} />
+        <line className="sddv-clock__hand" x1={center - 9} y1={90} x2={center - 9} y2={85} />
+        <line className="sddv-clock__hand" x1={center - 9} y1={90} x2={center - 4} y2={92} />
+        <rect className="sddv-display" x={center} y={79} width={Math.max(0, width / 2 - 8)} height={22} rx={2} />
+        <text className="sddv-display__value sddv-display__value--sm" x={center + width / 4 - 4} y={95} textAnchor="middle">
+          {on ? '18:30' : '--:--'}
+        </text>
+        <text className="sddv-face__tech" x={center} y={123} textAnchor="middle">
+          астро
+        </text>
+      </g>
+    )
+  }
+
+  if (kind === 'terminal') {
+    const blocks = Math.max(1, Math.min(4, units))
+    const step = Math.max(7, (width - 12) / blocks)
+    return (
+      <g className="sddv-face">
+        {Array.from({ length: blocks }, (_, index) => (
+          <g key={index}>
+            <rect className="sddv-terminal-block" x={6 + index * step} y={76} width={Math.max(5, step - 3)} height={44} rx={2} />
+            <line className="sddv-terminal-screw" x1={6 + index * step} y1={86} x2={6 + index * step + Math.max(5, step - 3)} y2={86} />
+            <line className="sddv-terminal-screw" x1={6 + index * step} y1={110} x2={6 + index * step + Math.max(5, step - 3)} y2={110} />
+          </g>
+        ))}
+      </g>
+    )
+  }
+
+  if (kind === 'blank') {
+    return (
+      <g className="sddv-face">
+        {Array.from({ length: Math.max(3, Math.round((width + 30) / 14)) }, (_, index) => (
+          <line
+            key={index}
+            className="sddv-blank-hatch"
+            x1={4 + index * 12}
+            y1={70}
+            x2={4 + index * 12 - 28}
+            y2={128}
+          />
+        ))}
+        <text className="sddv-face__tech" x={center} y={123} textAnchor="middle">
+          резерв
+        </text>
+      </g>
+    )
+  }
 
   return (
     <g className="sddv-face">
       <rect className="sddv-lever-slot" x={center - 16} y={103} width={32} height={6} />
-      {testable && <rect className="sddv-test" x={center + 13} y={60} width={14} height={7} />}
-      {module.state === 'tripped' && (
-        <path className="sddv-tripped" d={`M${center - 6} 118 l12 12 m0 -12 l-12 12`} fill="none" strokeWidth={2} />
+      {testable && (
+        <g>
+          <rect className="sddv-test" x={center + 12} y={57} width={16} height={8} rx={1.5} />
+          <text className="sddv-test__label" x={center + 20} y={63} textAnchor="middle">
+            T
+          </text>
+        </g>
+      )}
+      {testable ? (
+        <text className="sddv-face__residual" x={center} y={116} textAnchor="middle">
+          IΔn {module.diffMa ?? 30} мА
+        </text>
+      ) : (
+        <rect
+          className="sddv-trip-window"
+          x={center - 7}
+          y={110}
+          width={14}
+          height={5}
+          rx={1}
+          data-tripped={tripped ? 'yes' : 'no'}
+        />
       )}
     </g>
   )
@@ -175,7 +319,13 @@ function SddvDevice({
   const ratingSize = fitFont(module.rating, box.w - 6, 12, 8)
   const plaqueSize = Math.max(55, label.length * 7 + 14)
   const handleColor = HANDLE_COLOR[module.kind] ?? '#999999'
-  const hasLever = !['relay', 'meter', 'spd'].includes(module.kind)
+  const hasLever = ['main', 'mcb', 'rcd', 'rcbo', 'switch'].includes(module.kind)
+  const spec = [module.poles, module.ka !== undefined ? `${module.ka} кА` : null, module.phase]
+    .filter((part): part is string => typeof part === 'string' && part.length > 0)
+    .join(' · ')
+  const specSize = fitFont(spec, box.w - 6, 8, 6)
+  const article = module.article.length > 0 ? clipFaceText(module.article, 22) : ''
+  const articleSize = fitFont(article, box.w - 4, 7, 5)
 
   return (
     <g
@@ -209,13 +359,35 @@ function SddvDevice({
           <g key={`screw-${unitIndex}`}>
             <Screw x={screwX} y={box.y + SCREW_TOP} />
             <Screw x={screwX} y={box.y + SCREW_BOTTOM} />
+            <text className="sddv-terminal-index" x={screwX} y={box.y + SCREW_TOP - 9} textAnchor="middle">
+              {unitIndex * 2 + 1}
+            </text>
+            <text className="sddv-terminal-index" x={screwX} y={box.y + SCREW_BOTTOM + 14} textAnchor="middle">
+              {unitIndex * 2 + 2}
+            </text>
           </g>
         )
       })}
 
+      {module.kind !== 'blank' && (
+        <circle
+          className="sddv-status-led sddv-status-led--body"
+          cx={box.x + 7}
+          cy={box.y + 61}
+          r={2.5}
+          data-state={tripped ? 'trip' : module.energized ? 'on' : 'off'}
+        />
+      )}
+
       <text className="sddv-device__tag" x={center} y={box.y + 73} textAnchor="middle" style={{ fontSize: tagSize }}>
         {module.tag}
       </text>
+
+      {hasLever && spec.length > 0 && (
+        <text className="sddv-device__spec" x={center} y={box.y + 83} textAnchor="middle" style={{ fontSize: specSize }}>
+          {spec}
+        </text>
+      )}
 
       <g transform={`translate(${box.x} ${box.y})`}>
         <DeviceFace module={module} width={box.w} voltageV={voltageV} on={on} />
@@ -227,6 +399,15 @@ function SddvDevice({
           <rect x={center - 12} y={box.y + 87} width={24} height={16} rx={2} fill={handleColor} />
           <line className="sddv-lever__mark" x1={center - 8} y1={box.y + 93} x2={center + 8} y2={box.y + 93} />
         </g>
+      )}
+
+      {tripped && (
+        <path
+          className="sddv-tripped"
+          d={`M${center - 10} ${box.y + 82} l20 20 m0 -20 l-20 20`}
+          fill="none"
+          strokeWidth={2.4}
+        />
       )}
 
       {hasLever && (
@@ -266,6 +447,18 @@ function SddvDevice({
       >
         {module.rating}
       </text>
+
+      {article !== '' && (
+        <text
+          className="sddv-device__article"
+          x={center}
+          y={box.y + 138}
+          textAnchor="middle"
+          style={{ fontSize: articleSize }}
+        >
+          {article}
+        </text>
+      )}
 
       {showPlaques && (
         <g
@@ -577,6 +770,34 @@ export function SddvInspector({ panel, selected }: { panel: PanelDerived; select
       <div className="sddv-field">
         <small>Номинал</small>
         <span>{selected?.rating ?? '—'}</span>
+      </div>
+      <div className="sddv-field">
+        <small>Полюсов</small>
+        <span>{selected?.poles ?? '—'}</span>
+      </div>
+      <div className="sddv-field">
+        <small>Отключающая способность</small>
+        <span>{selected?.ka !== undefined ? `${selected.ka} кА` : '—'}</span>
+      </div>
+      <div className="sddv-field">
+        <small>Дифференциальный ток</small>
+        <span>{selected?.diffMa !== undefined ? `${selected.diffMa} мА` : '—'}</span>
+      </div>
+      <div className="sddv-field">
+        <small>Фаза</small>
+        <span>{selected?.phase ?? '—'}</span>
+      </div>
+      <div className="sddv-field">
+        <small>Нагрузка</small>
+        <span>{selected === null ? '—' : `${selected.activeLoadKw.toFixed(2)} кВт · ${selected.activeLoadA} А`}</span>
+      </div>
+      <div className="sddv-field">
+        <small>Артикул</small>
+        <span className="mono">{selected?.article ?? '—'}</span>
+      </div>
+      <div className="sddv-field">
+        <small>Характеристика</small>
+        <span>{selected?.info ?? '—'}</span>
       </div>
       <div className="sddv-field">
         <small>Положение</small>
