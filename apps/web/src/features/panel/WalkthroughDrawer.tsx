@@ -108,8 +108,9 @@ export function WalkthroughDrawer({ model, panel, projectId, canTrack, onSelectD
 
   function handleScan(code: string) {
     setScanning(false)
-    const device = findDeviceByCode(model, code)
-    if (device === null) {
+    const device =
+      findDeviceByCode(model, code) ?? model.devices.find((item) => item.tag.toUpperCase() === code.trim().toUpperCase())
+    if (device === null || device === undefined) {
       setError('Код не найден в этом щите')
       return
     }

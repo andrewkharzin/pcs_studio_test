@@ -157,7 +157,14 @@ export async function claimProjectInvites(): Promise<number> {
 export async function fetchProjectAccess(projectId: string): Promise<ProjectAccess> {
   if (!isSupabaseConfigured) return LOCAL_PROJECT_ACCESS
   const { data, error } = await supabase.rpc('my_project_access', { p_project: projectId })
-  if (error !== null) throw error
+  if (error !== null) {
+    // Недостаток прав — честный отказ. Всё остальное (нет миграции 0017, сеть,
+    // PostgREST) не должно «кирпичить» студию: серверная RLS всё равно защищает
+    // запись, поэтому даём разумные права участника организации.
+    if (error.code === '42501') throw error
+    console.warn('[collab] my_project_access недоступен — работаем без проектных ролей', error)
+    return { ...LOCAL_PROJECT_ACCESS, projectRole: 'admin' }
+  }
   const rows: ProjectAccessRow[] = Array.isArray(data) ? data : []
   return toAccess(rows[0])
 }

@@ -240,8 +240,11 @@ export function PaletteSidebar(props: PaletteSidebarProps) {
                 }}
                 onClick={() => props.onAddSticker(template)}
               >
-                <svg className="cad-sticker-prev" viewBox="0 0 120 44">
-                  <g transform={template.shape === 'round' ? 'translate(32,0) scale(0.88)' : 'translate(0,4)'}>
+                <svg
+                  className={`cad-sticker-prev${template.category === 'label' ? ' cad-sticker-prev--lg' : ''}`}
+                  viewBox={template.category === 'label' ? '0 0 204 76' : '0 0 120 44'}
+                >
+                  <g transform={template.category === 'label' ? 'translate(2,2)' : template.shape === 'round' ? 'translate(32,0) scale(0.88)' : 'translate(0,4)'}>
                     <StickerSvgContent sticker={template} />
                   </g>
                 </svg>

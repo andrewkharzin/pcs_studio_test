@@ -20,7 +20,7 @@ import {
   type StickerTemplate,
   type WireNet,
 } from '@nocturne/core'
-import { Button, Kpi, KpiRow, Panel, Tag } from '@nocturne/ui'
+import { Button, Hint, Kpi, KpiRow, Panel, Tag } from '@nocturne/ui'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useParams, useSearchParams } from 'react-router-dom'
 import { useProjectAccess } from '@/features/collab/useProjectAccess'
@@ -50,6 +50,8 @@ export function Component() {
   const model = useProject((state) => state.model)
   const derived = useProject((state) => state.derived)
   const mutate = useProject((state) => state.mutate)
+  const writeMode = useProject((state) => state.writeMode)
+  const canEdit = writeMode !== 'readonly'
 
   const tripped = usePanelSim((state) => state.tripped)
   const off = usePanelSim((state) => state.off)
@@ -259,38 +261,78 @@ export function Component() {
   }
 
   function handleAddSticker(template: StickerTemplate) {
-    mutate((draft) => addSticker(draft, template))
+    if (!canEdit) {
+      toast('Нет прав на изменение: включён режим просмотра', 'warn')
+      return
+    }
+    let id: string | null = null
+    mutate((draft) => {
+      id = addSticker(draft, template)
+    })
+    if (id !== null) {
+      setSelectedStickerId(id)
+      setSelectedId(null)
+    }
     toast(`Наклеен стикер: ${template.title}`, 'ok')
   }
 
   function handleStickerDrop(template: StickerTemplate, x: number, y: number) {
-    mutate((draft) => addSticker(draft, template, x, y))
+    if (!canEdit) {
+      toast('Нет прав на изменение: включён режим просмотра', 'warn')
+      return
+    }
+    let id: string | null = null
+    mutate((draft) => {
+      id = addSticker(draft, template, x, y)
+    })
+    if (id !== null) {
+      setSelectedStickerId(id)
+      setSelectedId(null)
+    }
   }
 
   function handleUpdateSticker(id: string, patch: Parameters<typeof updateSticker>[2]) {
+    if (!canEdit) return
     mutate((draft) => updateSticker(draft, id, patch))
   }
 
   function handleDeleteSticker(id: string) {
+    if (!canEdit) {
+      toast('Нет прав на изменение: включён режим просмотра', 'warn')
+      return
+    }
     mutate((draft) => removeSticker(draft, id))
     setSelectedStickerId(null)
     toast('Стикер удалён', 'info')
   }
 
   function handleCreateTemplate(input: Omit<StickerTemplate, 'id' | 'custom'>) {
-    let created: StickerTemplate | null = null
+    if (!canEdit) {
+      toast('Нет прав на изменение: включён режим просмотра', 'warn')
+      return
+    }
+    let placed: string | null = null
     mutate((draft) => {
-      created = createStickerTemplate(draft, input)
-      if (created) addSticker(draft, created)
+      const created = createStickerTemplate(draft, input)
+      if (created) placed = addSticker(draft, created)
     })
+    if (placed !== null) {
+      setSelectedStickerId(placed)
+      setSelectedId(null)
+    }
     toast('Свой стикер добавлен', 'ok')
   }
 
   function handleDeleteTemplate(id: string) {
+    if (!canEdit) return
     mutate((draft) => removeStickerTemplate(draft, id))
   }
 
   function handleAutoStickers() {
+    if (!canEdit) {
+      toast('Нет прав на изменение: включён режим просмотра', 'warn')
+      return
+    }
     let added = 0
     mutate((draft) => {
       added = autoStickers(draft)
@@ -299,6 +341,14 @@ export function Component() {
   }
 
   function handleDeviceLabels() {
+    if (!canEdit) {
+      toast('Нет прав на изменение: включён режим просмотра', 'warn')
+      return
+    }
+    if (panel.modules.length === 0) {
+      toast('В щите нет аппаратов — сначала выполните авто-компоновку', 'warn')
+      return
+    }
     let added = 0
     mutate((draft) => {
       added = createDeviceLabels(draft)
@@ -355,8 +405,8 @@ export function Component() {
 
   function handleScanResult(code: string) {
     setScannerOpen(false)
-    const device = findDeviceByCode(model, code)
-    if (device === null) {
+    const device = findDeviceByCode(model, code) ?? model.devices.find((item) => item.tag.toUpperCase() === code.trim().toUpperCase())
+    if (device === null || device === undefined) {
       toast('Код не найден в этом щите', 'warn')
       return
     }
@@ -479,6 +529,30 @@ export function Component() {
         <Kpi label="Активная мощность" value={`${panel.activeKw.toFixed(1)} кВт`} hint={`счётчик ${energyKwh.toFixed(1)} кВт·ч`} />
         <Kpi label="Смета щита" value={formatMoney(panel.grandTotal)} hint={`BOM ${formatMoney(panel.bomTotal)}`} />
       </KpiRow>
+
+      {writeMode !== 'direct' && (
+        <Hint tone="warn">
+          {writeMode === 'proposal'
+            ? 'Режим «правки на утверждение»: изменения копятся локально и отправляются администратору проекта.'
+            : access.canView
+              ? 'Только просмотр: у вашей роли нет прав на изменение щита, стикеров и аппаратов. Обратитесь к администратору проекта.'
+              : 'Проект недоступен вашей учётной записи — попросите приглашение.'}
+        </Hint>
+      )}
+
+      {panel.modules.length === 0 && (
+        <Panel title="Щит пуст" subtitle="нет аппаратов">
+          <p className="sm">
+            Соберите аппараты из групп проекта кнопкой «Авто-компоновка» или добавьте вручную из палитры. После этого
+            станут доступны коды, этикетки и сканирование аппаратов.
+          </p>
+          <div className="acts" style={{ marginTop: 10 }}>
+            <Button size="sm" disabled={!canEdit} onClick={handleCompose}>
+              Авто-компоновка
+            </Button>
+          </div>
+        </Panel>
+      )}
 
       <div className="cad-top">
         <div className="meta">
@@ -711,6 +785,7 @@ export function Component() {
           panel={panel}
           selected={selectedModule}
           selectedSticker={selectedSticker}
+          stickers={panel.stickers}
           projectId={projectId}
           voltageV={voltageV}
           timerActive={timerActive}
@@ -726,6 +801,10 @@ export function Component() {
           onDismantleWire={handleDismantleWire}
           onUpdateSticker={handleUpdateSticker}
           onDeleteSticker={handleDeleteSticker}
+          onSelectSticker={(id) => {
+            setSelectedStickerId(id)
+            if (id) setSelectedId(null)
+          }}
           onSetVoltage={setVoltage}
           onToggleTimer={toggleTimer}
           onToggleContactor={toggleContactor}

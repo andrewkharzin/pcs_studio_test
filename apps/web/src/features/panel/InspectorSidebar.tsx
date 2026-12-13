@@ -9,6 +9,7 @@ export interface InspectorSidebarProps {
   panel: PanelDerived
   selected: PanelModule | null
   selectedSticker: PlacedSticker | null
+  stickers: readonly PlacedSticker[]
   projectId: string | undefined
   voltageV: number
   timerActive: boolean
@@ -21,6 +22,7 @@ export interface InspectorSidebarProps {
   onDismantleWire: (wire: PanelWire) => void
   onUpdateSticker: (id: string, patch: Partial<PlacedSticker>) => void
   onDeleteSticker: (id: string) => void
+  onSelectSticker: (id: string | null) => void
   onSetVoltage: (voltageV: number) => void
   onToggleTimer: () => void
   onToggleContactor: () => void
@@ -159,6 +161,30 @@ export function InspectorSidebar(props: InspectorSidebarProps) {
               </div>
             </div>
           )}
+
+          <div className="cad-sec" style={{ marginTop: 12 }}>
+            Размещённые стикеры <b>{props.stickers.length}</b>
+          </div>
+          <div className="cad-list" style={{ maxHeight: 200, marginTop: 6 }}>
+            {props.stickers.length === 0 ? (
+              <p className="sm">Стикеров на листе нет — добавьте из палитры «Стикеры».</p>
+            ) : (
+              props.stickers.map((sticker) => (
+                <button
+                  key={sticker.id}
+                  type="button"
+                  className={`cad-pal-item${sticker.id === selectedSticker?.id ? ' on' : ''}`}
+                  onClick={() => props.onSelectSticker(sticker.id)}
+                >
+                  <i style={{ backgroundColor: sticker.color }} />
+                  <span>
+                    <b>{sticker.title}</b>
+                    <em>{sticker.deviceTag ? `${sticker.deviceTag} · ${sticker.category}` : sticker.category}</em>
+                  </span>
+                </button>
+              ))
+            )}
+          </div>
         </Panel>
       )}
 

@@ -94,6 +94,7 @@ export function PanelViewport(props: PanelViewportProps) {
   const scrollRef = useRef<HTMLDivElement | null>(null)
   const pendingScroll = useRef<{ left: number; top: number } | null>(null)
   const focusRef = useRef<(id: string) => void>(() => {})
+  const stickerCtx = useRef<{ zoom: number; stickers: PanelDerived['stickers'] }>({ zoom: 1, stickers: [] })
   const [pendingPin, setPendingPin] = useState<PinTarget | null>(null)
   const [hoveredWireId, setHoveredWireId] = useState<string | null>(null)
   const [dragRail, setDragRail] = useState<number | null>(null)
@@ -606,6 +607,30 @@ export function PanelViewport(props: PanelViewportProps) {
   })
 
   useEffect(() => {
+    stickerCtx.current = { zoom, stickers: panel.stickers }
+  })
+
+  // Выбор стикера (в т.ч. сразу после добавления) — прокручиваем его в видимую область
+  useEffect(() => {
+    if (selectedStickerId === null) return
+    const node = scrollRef.current
+    const svg = svgRef.current
+    if (node === null || svg === null) return
+    const { zoom: currentZoom, stickers } = stickerCtx.current
+    const sticker = stickers.find((item) => item.id === selectedStickerId)
+    if (sticker === undefined) return
+    const svgRect = svg.getBoundingClientRect()
+    const scrollRect = node.getBoundingClientRect()
+    const originX = svgRect.left - scrollRect.left + node.scrollLeft
+    const originY = svgRect.top - scrollRect.top + node.scrollTop
+    node.scrollTo({
+      left: originX + sticker.x * currentZoom - node.clientWidth / 2,
+      top: originY + sticker.y * currentZoom - node.clientHeight / 2,
+      behavior: 'smooth',
+    })
+  }, [selectedStickerId])
+
+  useEffect(() => {
     if (!followSelection || selectedId === null) return
     const id = selectedId
     queueMicrotask(() => focusRef.current(id))
@@ -937,9 +962,9 @@ export function PanelViewport(props: PanelViewportProps) {
               : `translate(${pos.x.toFixed(1)}, ${pos.y.toFixed(1)}) rotate(${rotate}) scale(${scale})`
             const isLabel = sticker.category === 'label'
             const width =
-              sticker.shape === 'round' ? 44 : isLabel ? 120 : sticker.category === 'brand' ? STICKER_W : sticker.shape === 'hazard' ? 98 : 104
+              sticker.shape === 'round' ? 44 : isLabel ? 200 : sticker.category === 'brand' ? STICKER_W : sticker.shape === 'hazard' ? 98 : 104
             const height =
-              sticker.shape === 'round' ? 44 : isLabel ? 52 : sticker.category === 'brand' || sticker.shape === 'hazard' ? STICKER_H : 30
+              sticker.shape === 'round' ? 44 : isLabel ? 72 : sticker.category === 'brand' || sticker.shape === 'hazard' ? STICKER_H : 30
             const locked = sticker.locked === true
             const isSelected = selectedStickerId === sticker.id
 

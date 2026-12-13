@@ -157,28 +157,28 @@ function DeviceLabelContent({ props }: { props: StickerContentProps }) {
   const origin = typeof window === 'undefined' ? '' : window.location.origin
   const deepLink = code ? deviceCodeUrl(code, origin) : raw
   const qr = qrPath(deepLink, { moduleSize: 1, margin: 1 })
-  const qrBox = 28
+  const qrBox = 46
   const qrScale = qr.size > 0 ? qrBox / qr.size : 1
-  const stripX = 8
-  const stripY = 33
-  const stripW = 104
-  const stripH = 11
+  const stripX = 12
+  const stripY = 48
+  const stripW = 176
+  const stripH = 14
   const scaleX = barcode !== null && barcode.width > 0 ? stripW / barcode.width : 0
   const ink = '#0f1114'
 
   return (
     <g>
-      <rect x={0} y={0} width={120} height={52} rx={4} fill={bg} stroke={color} strokeWidth={1.2} />
-      <rect x={1} y={1} width={4} height={50} rx={1.5} fill={color} />
-      <text x={10} y={16} fill="#EDF0F3" fontSize={13} fontWeight={800} fontFamily="'SFMono-Regular', ui-monospace, monospace">
-        {title.slice(0, 12)}
+      <rect x={0} y={0} width={200} height={72} rx={5} fill={bg} stroke={color} strokeWidth={1.4} />
+      <rect x={1} y={1} width={5} height={70} rx={2} fill={color} />
+      <text x={14} y={24} fill="#EDF0F3" fontSize={20} fontWeight={800} fontFamily="'SFMono-Regular', ui-monospace, monospace">
+        {title.slice(0, 14)}
       </text>
       {subtitle && (
-        <text x={10} y={26} fill="#9BA4AE" fontSize={7} fontFamily="'SFMono-Regular', ui-monospace, monospace">
-          {subtitle.slice(0, 16)}
+        <text x={14} y={38} fill="#9BA4AE" fontSize={9} fontFamily="'SFMono-Regular', ui-monospace, monospace">
+          {subtitle.slice(0, 22)}
         </text>
       )}
-      <g transform={`translate(${120 - 6 - qrBox} 6) scale(${qrScale})`}>
+      <g transform={`translate(${200 - 8 - qrBox} 8) scale(${qrScale})`}>
         <path d={qr.d} fill="#EDF0F3" />
       </g>
       {barcode !== null && (
@@ -188,17 +188,17 @@ function DeviceLabelContent({ props }: { props: StickerContentProps }) {
               key={index}
               x={stripX + bar.x * scaleX}
               y={stripY}
-              width={Math.max(0.5, bar.width * scaleX)}
+              width={Math.max(0.6, bar.width * scaleX)}
               height={stripH}
               fill="#EDF0F3"
             />
           ))}
         </g>
       )}
-      <text x={120 / 2} y={49} textAnchor="middle" fill={color} fontSize={6.5} fontFamily="'SFMono-Regular', ui-monospace, monospace" letterSpacing={0.5}>
-        {raw.slice(0, 30)}
+      <text x={200 / 2} y={69} textAnchor="middle" fill={color} fontSize={7.5} fontFamily="'SFMono-Regular', ui-monospace, monospace" letterSpacing={0.5}>
+        {raw.slice(0, 34)}
       </text>
-      <rect x={1} y={1} width={118} height={50} rx={3.5} fill="none" stroke={ink} strokeOpacity={0.18} strokeWidth={0.6} />
+      <rect x={1} y={1} width={198} height={70} rx={4.5} fill="none" stroke={ink} strokeOpacity={0.18} strokeWidth={0.7} />
     </g>
   )
 }

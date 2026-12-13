@@ -1,5 +1,6 @@
 import {
   buildModel,
+  code128,
   DEVICE_KIND_META,
   deviceCodeUrl,
   findDeviceByCode,
@@ -39,6 +40,18 @@ const STATUS_FLOW: ReadonlyArray<{ status: DeviceInstallStatus; label: string }>
   { status: 'verified', label: 'Проверен' },
   { status: 'issue', label: 'Замечание' },
 ]
+
+/** Штрих-код под ширину карточки: полный код читается, если модуль ≥ 1px */
+function barcodeSvg(code: string): string {
+  let modules = code.length * 11 + 35
+  try {
+    modules = code128(code).width
+  } catch {
+    /* оставляем оценку */
+  }
+  const moduleWidth = Math.max(0.9, Math.min(3, 640 / (modules + 24)))
+  return renderCode128SVG(code, { moduleWidth, height: 64, showText: false })
+}
 
 /** Мобильный паспорт аппарата: открывается по QR-ссылке /device/:code */
 function DeviceScreen() {
@@ -231,7 +244,7 @@ function DeviceScreen() {
               </span>
             </div>
             <div className="dev-label__row">
-              <div className="dev-label__barcode" dangerouslySetInnerHTML={{ __html: renderCode128SVG(code, { moduleWidth: 2, height: 56, showText: false }) }} />
+              <div className="dev-label__barcode" dangerouslySetInnerHTML={{ __html: barcodeSvg(code) }} />
               <div className="dev-label__qr" dangerouslySetInnerHTML={{ __html: renderQrSVG(deviceCodeUrl(code, origin), { moduleSize: 3, margin: 2, color: '#0f1114', background: '#ffffff' }) }} />
             </div>
             <div className="dev-label__code mono">{code}</div>
