@@ -20,6 +20,7 @@ export interface PaletteSidebarProps {
   onDeleteTemplate: (id: string) => void
   onAutoStickers: () => void
   onDeviceLabels: () => void
+  onDeviceCodes: () => void
 }
 
 const WIRE_SECTIONS = [1.5, 2.5, 4, 6, 10] as const
@@ -186,6 +187,9 @@ export function PaletteSidebar(props: PaletteSidebarProps) {
             </button>
             <button type="button" className="cad-chip" onClick={props.onDeviceLabels}>
               Этикетки аппаратов
+            </button>
+            <button type="button" className="cad-chip" onClick={props.onDeviceCodes}>
+              Коды 1M
             </button>
           </div>
 

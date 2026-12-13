@@ -20,6 +20,7 @@ export function Component() {
   const model = useProject((state) => state.model)
   const [showWires, setShowWires] = useState(true)
   const [showPlaques, setShowPlaques] = useState(true)
+  const [showCodes, setShowCodes] = useState(true)
   const [selectedId, setSelectedId] = useState<string | null>(null)
   const [opening, setOpening] = useState(false)
 
@@ -77,6 +78,14 @@ export function Component() {
         >
           Таблички линий
         </button>
+        <button
+          type="button"
+          className={`sddv-chip${showCodes ? ' on' : ''}`}
+          aria-pressed={showCodes}
+          onClick={() => setShowCodes((value) => !value)}
+        >
+          Коды аппаратов
+        </button>
         <span className="sddv-toolbar__hint">
           Наведите на аппарат — подсветятся его проводники; клик по рукоятке переключает её для примерки.
         </span>
@@ -105,6 +114,7 @@ export function Component() {
               panel={panel}
               showWires={showWires}
               showPlaques={showPlaques}
+              showCodes={showCodes}
               selectedId={selectedId}
               onSelect={setSelectedId}
               fitAxis="width"

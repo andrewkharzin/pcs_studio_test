@@ -16,6 +16,8 @@ export interface SddvViewportProps {
   panel?: PanelDerived
   showWires?: boolean
   showPlaques?: boolean
+  /** Квадратные коды аппаратов на листе */
+  showCodes?: boolean
   selectedId?: string | null
   onSelect?: (id: string | null) => void
   /**
@@ -43,6 +45,7 @@ export function SddvViewport({
   panel,
   showWires = true,
   showPlaques = true,
+  showCodes = true,
   selectedId,
   onSelect,
   fitAxis = 'width',
@@ -124,6 +127,7 @@ export function SddvViewport({
           scale={zoom}
           showWires={showWires}
           showPlaques={showPlaques}
+          showCodes={showCodes}
           selectedId={selectedId}
           onSelect={onSelect}
         />

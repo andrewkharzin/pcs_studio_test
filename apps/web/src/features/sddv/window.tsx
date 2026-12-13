@@ -18,6 +18,7 @@ function SddvWindow() {
   const { model, loading, error, revision } = useSddvModel(projectId)
   const [showWires, setShowWires] = useState(true)
   const [showPlaques, setShowPlaques] = useState(true)
+  const [showCodes, setShowCodes] = useState(true)
 
   const panel = useMemo(() => (model === null ? null : sddvPanel(model)), [model])
 
@@ -40,6 +41,9 @@ function SddvWindow() {
           </Button>
           <Button variant="ghost" size="sm" onClick={() => setShowPlaques((value) => !value)}>
             {showPlaques ? 'Скрыть таблички' : 'Показать таблички'}
+          </Button>
+          <Button variant="ghost" size="sm" onClick={() => setShowCodes((value) => !value)}>
+            {showCodes ? 'Скрыть коды' : 'Показать коды'}
           </Button>
           <Button variant="ghost" size="sm" onClick={openStudio}>
             Открыть студию
@@ -75,6 +79,7 @@ function SddvWindow() {
               panel={panel}
               showWires={showWires}
               showPlaques={showPlaques}
+              showCodes={showCodes}
               fitAxis="both"
             />
           </div>

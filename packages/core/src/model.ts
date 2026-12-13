@@ -36,7 +36,7 @@ export type PhaseLabel = 'L1' | 'L2' | 'L3'
 /** Жилы и шины, которыми рисуется монтаж щита (палитра VoltGrid) */
 export type WireNet = 'L1' | 'L2' | 'L3' | 'N' | 'PE' | 'BUS' | 'CTRL'
 
-export type StickerCategory = 'brand' | 'consumer' | 'special' | 'label'
+export type StickerCategory = 'brand' | 'consumer' | 'special' | 'label' | 'code'
 
 export type StickerIconId =
   | 'lamp'
@@ -56,7 +56,7 @@ export type StickerIconId =
   | 'gate'
   | 'cpu'
 
-export type StickerShape = 'badge' | 'hazard' | 'plaque' | 'round'
+export type StickerShape = 'badge' | 'hazard' | 'plaque' | 'round' | 'code'
 
 export interface StickerTemplate {
   id: string

@@ -3,8 +3,8 @@ import { consumerCategorySchema, phaseLabelSchema, wiringMethodSchema } from './
 import { phaseCountSchema } from './project'
 
 export const wireNetSchema = z.enum(['L1', 'L2', 'L3', 'N', 'PE', 'BUS', 'CTRL'])
-export const stickerCategorySchema = z.enum(['brand', 'consumer', 'special', 'label'])
-export const stickerShapeSchema = z.enum(['badge', 'hazard', 'plaque', 'round'])
+export const stickerCategorySchema = z.enum(['brand', 'consumer', 'special', 'label', 'code'])
+export const stickerShapeSchema = z.enum(['badge', 'hazard', 'plaque', 'round', 'code'])
 export const stickerIconSchema = z.enum([
   'lamp',
   'plug',

@@ -5,7 +5,6 @@ import {
   DEFAULT_PANEL_SIM,
   DEVICE_KIND_META,
   deviceCodeUrl,
-  findDeviceByCode,
   parseDeviceCode,
   powerChain,
   projectIdFromKey,
@@ -36,6 +35,7 @@ import {
 import { useProjectAccess } from '@/features/collab/useProjectAccess'
 import { useSddvModel } from '@/features/sddv/useSddvModel'
 import { renderQrSVG } from '@/shared/lib/qr'
+import { resolveDeviceFromScan } from '@/shared/lib/scan'
 import { isSupabaseConfigured } from '@/shared/lib/supabase'
 import { CodeScanner } from '@/features/panel/CodeScanner'
 import { DeviceMap } from './DeviceMap'
@@ -68,8 +68,9 @@ function DeviceScreen() {
   const { access } = useProjectAccess(projectId ?? null)
   const [probeId, setProbeId] = useState<string | null>(null)
   const [scanSecond, setScanSecond] = useState(false)
+  const [booting, setBooting] = useState(true)
 
-  const device = useMemo(() => (model === null ? null : findDeviceByCode(model, code)), [model, code])
+  const device = useMemo(() => (model === null ? null : resolveDeviceFromScan(model, code)), [model, code])
   const derived = useMemo(() => (model === null ? null : buildModel(model)), [model])
   const panel = useMemo(
     () => (model === null || derived === null ? null : buildPanel(model, derived, DEFAULT_PANEL_SIM)),
@@ -138,6 +139,11 @@ function DeviceScreen() {
       cancelled = true
     }
   }, [comments, install, photos])
+
+  useEffect(() => {
+    const timer = window.setTimeout(() => setBooting(false), 1800)
+    return () => window.clearTimeout(timer)
+  }, [])
 
   const origin = typeof window === 'undefined' ? '' : window.location.origin
   const canTrack = access.canComment
@@ -249,6 +255,24 @@ function DeviceScreen() {
           Печать
         </button>
       </header>
+
+      {device !== null && (
+        <div className="dev-hud" aria-hidden="true">
+          <div className="dev-hud__radar">
+            <i />
+          </div>
+          <div className="dev-hud__readout mono">
+            <span>SYS · NOCTURNE</span>
+            <span>ID {device.tag}</span>
+            <span>DIN {(device.rail ?? 0) + 1}.{device.slot ?? 0}</span>
+            <span>{device.poles ?? '—'} · {device.rating ?? '—'}</span>
+          </div>
+          <div className="dev-hud__status">
+            <i />
+            <span>LINK</span>
+          </div>
+        </div>
+      )}
 
       {error !== null && <Hint tone="warn">{error}</Hint>}
       {problem !== null && <Hint tone="warn">{problem}</Hint>}
@@ -394,7 +418,7 @@ function DeviceScreen() {
                 const found =
                   model === null
                     ? null
-                    : (findDeviceByCode(model, value) ?? model.devices.find((item) => item.tag.toUpperCase() === value.trim().toUpperCase()))
+                    : (resolveDeviceFromScan(model, value) ?? model.devices.find((item) => item.tag.toUpperCase() === value.trim().toUpperCase()))
                 if (found !== null && found !== undefined && found.id !== device.id) setProbeId(found.id)
                 else setProblem('Второй аппарат не найден в этом щите')
               }}
@@ -475,6 +499,17 @@ function DeviceScreen() {
             </Button>
           </div>
         </>
+      )}
+
+      {booting && (
+        <div className="dev-boot" aria-hidden="true">
+          <div className="dev-boot__scanline" />
+          <div className="dev-boot__lines">
+            <span>▚ ИНИЦИАЛИЗАЦИЯ КАНАЛА…</span>
+            <span>▚ СИНХРОНИЗАЦИЯ С ЩИТОМ…</span>
+            <span className="dev-boot__ok">◉ НАЙДЕН ОБЪЕКТ {device?.tag ?? code}</span>
+          </div>
+        </div>
       )}
     </div>
   )

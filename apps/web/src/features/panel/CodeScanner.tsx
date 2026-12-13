@@ -109,8 +109,18 @@ export function CodeScanner({ onDetected, onClose, hint }: CodeScannerProps) {
           {supported ? (
             <div className="scan-frame">
               <video ref={videoRef} className="scan-video" muted playsInline />
+              <div className="scan-hud" aria-hidden="true">
+                <span className="scan-bracket scan-bracket--tl" />
+                <span className="scan-bracket scan-bracket--tr" />
+                <span className="scan-bracket scan-bracket--bl" />
+                <span className="scan-bracket scan-bracket--br" />
+                <div className="scan-sweep" />
+                <div className="scan-scanline" />
+                <div className="scan-radar" />
+              </div>
               <div className="scan-reticle" aria-hidden="true" />
-              {!active && error === null && <span className="scan-state">Запуск камеры…</span>}
+              {!active && error === null && <span className="scan-state">Инициализация канала…</span>}
+              {active && error === null && <span className="scan-state scan-state--live">◉ ПОИСК СИГНАЛА · наведите на код</span>}
               {error !== null && <span className="scan-state scan-state--err">{error}</span>}
             </div>
           ) : (

@@ -6,7 +6,7 @@ import {
   connectWire,
   createDeviceLabels,
   createStickerTemplate,
-  findDeviceByCode,
+  deviceCode,
   placeModule,
   removeDevice,
   removeSticker,
@@ -27,6 +27,7 @@ import { useParams, useSearchParams } from 'react-router-dom'
 import { useProjectAccess } from '@/features/collab/useProjectAccess'
 import { useProject } from '@/features/project/store'
 import { formatMoney } from '@/shared/lib/format'
+import { resolveDeviceFromScan } from '@/shared/lib/scan'
 import { CodeScanner } from './CodeScanner'
 import { ConsumersDrawer } from './ConsumersDrawer'
 import { InspectorSidebar } from './InspectorSidebar'
@@ -34,6 +35,7 @@ import { LabelSheet } from './LabelSheet'
 import { Oscilloscope } from './Oscilloscope'
 import { PaletteSidebar } from './PaletteSidebar'
 import { PanelViewport, type PanelTool, type PanelViewMode, type WireFilter } from './PanelViewport'
+import { moduleAnchor } from './panelGeometry'
 import { usePanelSim } from './usePanelSim'
 import { WalkthroughDrawer } from './WalkthroughDrawer'
 import './panel.css'
@@ -357,6 +359,47 @@ export function Component() {
     toast(added > 0 ? `Добавлено ${added} этикеток аппаратов` : 'Этикетки аппаратов уже созданы', added > 0 ? 'ok' : 'info')
   }
 
+  /** Квадратные коды 1M на каждый аппарат — прямо на схеме щита */
+  function handleDeviceCodes() {
+    if (!canEdit) {
+      toast('Нет прав на изменение: включён режим просмотра', 'warn')
+      return
+    }
+    if (panel.modules.length === 0) {
+      toast('В щите нет аппаратов — сначала выполните авто-компоновку', 'warn')
+      return
+    }
+    let added = 0
+    mutate((draft) => {
+      const existing = new Set(
+        draft.panel.stickers.filter((sticker) => sticker.category === 'code').map((sticker) => sticker.deviceTag),
+      )
+      for (const device of draft.devices) {
+        if (existing.has(device.tag)) continue
+        const anchor = moduleAnchor(device)
+        addSticker(
+          draft,
+          {
+            id: `tpl-code-${device.id}`,
+            category: 'code',
+            shape: 'code',
+            title: device.tag,
+            subtitle: device.rating,
+            icon: 'award',
+            color: '#111418',
+            bg: '#ffffff',
+            deviceTag: device.tag,
+            code: deviceCode(draft.id, device.tag),
+          },
+          anchor.codeX,
+          anchor.codeY,
+        )
+        added += 1
+      }
+    })
+    toast(added > 0 ? `Наложено ${added} кодов аппаратов` : 'Коды аппаратов уже наложены', added > 0 ? 'ok' : 'info')
+  }
+
   function runTrace(a: string, b: string) {
     const am = panel.byId.get(a)
     const bm = panel.byId.get(b)
@@ -386,8 +429,8 @@ export function Component() {
 
   function handleScanResult(code: string) {
     setScannerOpen(false)
-    const device = findDeviceByCode(model, code) ?? model.devices.find((item) => item.tag.toUpperCase() === code.trim().toUpperCase())
-    if (device === null || device === undefined) {
+    const device = resolveDeviceFromScan(model, code)
+    if (device === null) {
       toast('Код не найден в этом щите', 'warn')
       return
     }
@@ -584,6 +627,9 @@ export function Component() {
           <button type="button" className="cad-chip" onClick={handleDeviceLabels}>
             Этикетки
           </button>
+          <button type="button" className="cad-chip" onClick={handleDeviceCodes}>
+            Коды 1M
+          </button>
           <button type="button" className="cad-chip" onClick={() => setSheetOpen(true)}>
             Лист A4
           </button>
@@ -726,6 +772,7 @@ export function Component() {
           onDeleteTemplate={handleDeleteTemplate}
           onAutoStickers={handleAutoStickers}
           onDeviceLabels={handleDeviceLabels}
+          onDeviceCodes={handleDeviceCodes}
         />
 
         <PanelViewport

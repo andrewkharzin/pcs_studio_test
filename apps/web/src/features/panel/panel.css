@@ -154,3 +154,45 @@
 
 .cad-pal-item.on { border-color: var(--or); background: var(--card2); }
 .cad-sticker-prev--lg { width: 100%; height: 46px; }
+
+/* ===== Sci-fi сканер кода ===== */
+.scan-frame { position: relative; }
+.scan-hud { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
+.scan-bracket { position: absolute; width: 22px; height: 22px; border: 2px solid rgba(111, 168, 255, 0.9); }
+.scan-bracket--tl { top: 10px; left: 10px; border-right: 0; border-bottom: 0; }
+.scan-bracket--tr { top: 10px; right: 10px; border-left: 0; border-bottom: 0; }
+.scan-bracket--bl { bottom: 10px; left: 10px; border-right: 0; border-top: 0; }
+.scan-bracket--br { bottom: 10px; right: 10px; border-left: 0; border-top: 0; }
+.scan-scanline {
+  position: absolute; left: 0; right: 0; height: 2px;
+  background: linear-gradient(90deg, transparent, rgba(79, 191, 139, 0.9), transparent);
+  box-shadow: 0 0 12px rgba(79, 191, 139, 0.8);
+  animation: scan-line 2.2s var(--e) infinite;
+}
+@keyframes scan-line {
+  0% { top: 8%; opacity: 0; }
+  12% { opacity: 1; }
+  88% { opacity: 1; }
+  100% { top: 92%; opacity: 0; }
+}
+.scan-sweep {
+  position: absolute; left: 50%; top: 50%; width: 150%; aspect-ratio: 1; transform: translate(-50%, -50%);
+  background: conic-gradient(from 0deg, rgba(79, 191, 139, 0.28), transparent 60deg, transparent 360deg);
+  border-radius: 50%;
+  animation: scan-rotate 2.6s linear infinite;
+}
+@keyframes scan-rotate { to { transform: translate(-50%, -50%) rotate(360deg); } }
+.scan-radar {
+  position: absolute; left: 50%; top: 50%; width: 60%; aspect-ratio: 1; transform: translate(-50%, -50%);
+  border: 1px solid rgba(79, 191, 139, 0.7); border-radius: 50%;
+  animation: scan-ping 2.2s var(--e) infinite;
+}
+@keyframes scan-ping {
+  0% { transform: translate(-50%, -50%) scale(0.2); opacity: 0.9; }
+  100% { transform: translate(-50%, -50%) scale(1.1); opacity: 0; }
+}
+.scan-state--live { color: var(--ok); letter-spacing: 0.08em; }
+.scan-reticle { border-color: rgba(111, 168, 255, 0.85); }
+@media (prefers-reduced-motion: reduce) {
+  .scan-scanline, .scan-sweep, .scan-radar, .scan-reticle { animation: none; }
+}

@@ -1,4 +1,4 @@
-import { findDeviceByCode, type PanelDerived, type ProjectModel } from '@nocturne/core'
+import { type PanelDerived, type ProjectModel } from '@nocturne/core'
 import { Button, Panel, Tag } from '@nocturne/ui'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { describeCollabError } from '@/entities/collab/api'
@@ -11,6 +11,7 @@ import {
   type DeviceInstallation,
   type DeviceInstallStatus,
 } from '@/entities/devices/install'
+import { resolveDeviceFromScan } from '@/shared/lib/scan'
 import { isSupabaseConfigured } from '@/shared/lib/supabase'
 import { CodeScanner } from './CodeScanner'
 
@@ -108,9 +109,8 @@ export function WalkthroughDrawer({ model, panel, projectId, canTrack, onSelectD
 
   function handleScan(code: string) {
     setScanning(false)
-    const device =
-      findDeviceByCode(model, code) ?? model.devices.find((item) => item.tag.toUpperCase() === code.trim().toUpperCase())
-    if (device === null || device === undefined) {
+    const device = resolveDeviceFromScan(model, code)
+    if (device === null) {
       setError('Код не найден в этом щите')
       return
     }

@@ -120,3 +120,85 @@
 @media (prefers-reduced-motion: reduce) {
   .devmap__here, .devmap__trace { animation: none; }
 }
+
+/* ===== Sci-fi HUD и загрузка страницы устройства ===== */
+.dev-hud {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 12px;
+  border: 1px solid rgba(79, 191, 139, 0.28);
+  border-radius: 12px;
+  background: linear-gradient(180deg, rgba(79, 191, 139, 0.08), rgba(0, 0, 0, 0.25));
+  overflow: hidden;
+}
+.dev-hud::before,
+.dev-hud::after {
+  content: '';
+  position: absolute;
+  width: 16px;
+  height: 16px;
+  border: 1px solid var(--ok);
+  opacity: 0.7;
+}
+.dev-hud::before { top: 4px; left: 4px; border-right: 0; border-bottom: 0; }
+.dev-hud::after { bottom: 4px; right: 4px; border-left: 0; border-top: 0; }
+.dev-hud__radar {
+  position: relative;
+  width: 34px;
+  height: 34px;
+  flex: none;
+  border-radius: 50%;
+  border: 1px solid rgba(79, 191, 139, 0.5);
+  background: radial-gradient(circle, rgba(79, 191, 139, 0.18), transparent 70%);
+  overflow: hidden;
+}
+.dev-hud__radar i {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  background: conic-gradient(from 0deg, rgba(79, 191, 139, 0.75), transparent 80deg);
+  animation: dev-radar 2.4s linear infinite;
+}
+@keyframes dev-radar { to { transform: rotate(360deg); } }
+.dev-hud__readout { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 10.5px; color: var(--ink2); flex: 1; min-width: 0; letter-spacing: 0.06em; }
+.dev-hud__readout span { white-space: nowrap; }
+.dev-hud__status { display: inline-flex; align-items: center; gap: 6px; font-size: 10px; font-weight: 700; letter-spacing: 0.14em; color: var(--ok); }
+.dev-hud__status i { width: 8px; height: 8px; border-radius: 50%; background: var(--ok); box-shadow: 0 0 8px var(--ok); animation: dev-blink 1.2s steps(2) infinite; }
+@keyframes dev-blink { 0%, 49% { opacity: 1; } 50%, 100% { opacity: 0.25; } }
+
+.dev-boot {
+  position: fixed;
+  inset: 0;
+  z-index: 340;
+  display: grid;
+  place-items: center;
+  background: radial-gradient(circle at 50% 40%, rgba(12, 30, 22, 0.96), rgba(5, 8, 10, 0.98));
+  pointer-events: none;
+  animation: dev-boot-out 1.8s var(--e) forwards;
+}
+@keyframes dev-boot-out {
+  0% { opacity: 1; }
+  70% { opacity: 1; }
+  100% { opacity: 0; visibility: hidden; }
+}
+.dev-boot__scanline {
+  position: absolute; left: 0; right: 0; height: 3px;
+  background: linear-gradient(90deg, transparent, rgba(79, 191, 139, 0.95), transparent);
+  box-shadow: 0 0 18px rgba(79, 191, 139, 0.9);
+  animation: dev-boot-scan 1.4s var(--e) infinite;
+}
+@keyframes dev-boot-scan { 0% { top: 6%; } 100% { top: 94%; } }
+.dev-boot__lines { display: grid; gap: 8px; font-family: 'SFMono-Regular', ui-monospace, monospace; font-size: 12.5px; letter-spacing: 0.12em; color: #9ad9bd; }
+.dev-boot__lines span { opacity: 0; animation: dev-boot-line 0.5s var(--e) forwards; }
+.dev-boot__lines span:nth-child(1) { animation-delay: 0.15s; }
+.dev-boot__lines span:nth-child(2) { animation-delay: 0.6s; }
+.dev-boot__lines span:nth-child(3) { animation-delay: 1.05s; }
+@keyframes dev-boot-line { from { opacity: 0; transform: translateX(-8px); } to { opacity: 1; transform: none; } }
+.dev-boot__ok { color: #7bf0b8; text-shadow: 0 0 10px rgba(79, 191, 139, 0.8); }
+
+@media (prefers-reduced-motion: reduce) {
+  .dev-hud__radar i, .dev-hud__status i, .dev-boot, .dev-boot__scanline, .dev-boot__lines span { animation: none; }
+  .dev-boot { display: none; }
+}

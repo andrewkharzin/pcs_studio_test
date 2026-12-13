@@ -1,5 +1,7 @@
 import type { PanelDerived, PanelModule, ProjectModel } from '@nocturne/core'
+import { deviceCode, deviceCodeUrl } from '@nocturne/core'
 import { useMemo, useState } from 'react'
+import { qrPath } from '@/shared/lib/qr'
 import {
   DEVICE_H,
   earthLane,
@@ -60,6 +62,24 @@ function Screw({ x, y }: { x: number; y: number }) {
       <circle cx={x} cy={y} r={7} />
       <line x1={x - 3} y1={y - 3} x2={x + 3} y2={y + 3} />
       <line x1={x + 3} y1={y - 3} x2={x - 3} y2={y + 3} />
+    </g>
+  )
+}
+
+/** Квадратный код аппарата (1M) — печатается на корпусе, читается сканером */
+function SddvCode({ code, box }: { code: string; box: SddvBox }) {
+  const origin = typeof window === 'undefined' ? '' : window.location.origin
+  const qr = qrPath(deviceCodeUrl(code, origin), { moduleSize: 1, margin: 1 })
+  const size = Math.min(34, Math.max(22, box.w - 8))
+  const x = box.x + (box.w - size) / 2
+  const y = box.y + 4
+  const scale = qr.size > 0 ? (size - 6) / qr.size : 1
+  return (
+    <g className="sddv-code" pointerEvents="none">
+      <rect x={x} y={y} width={size} height={size} rx={2} fill="#ffffff" stroke="#333333" strokeWidth={0.7} />
+      <g transform={`translate(${x + 3} ${y + 3}) scale(${scale})`}>
+        <path d={qr.d} fill="#111111" />
+      </g>
     </g>
   )
 }
@@ -291,6 +311,8 @@ interface SddvDeviceProps {
   index: number
   /** Визуальная примерка: пользователь «перещёлкнул» рукоятку в SDVV */
   previewOff: boolean
+  /** Квадратный машиночитаемый код аппарата (1M) */
+  code?: string
   onHover: (id: string | null) => void
   onSelect: (id: string) => void
   onToggle: (id: string) => void
@@ -307,6 +329,7 @@ function SddvDevice({
   voltageV,
   index,
   previewOff,
+  code,
   onHover,
   onSelect,
   onToggle,
@@ -382,6 +405,8 @@ function SddvDevice({
       <text className="sddv-device__tag" x={center} y={box.y + 73} textAnchor="middle" style={{ fontSize: tagSize }}>
         {module.tag}
       </text>
+
+      {code !== undefined && <SddvCode code={code} box={box} />}
 
       {hasLever && spec.length > 0 && (
         <text className="sddv-device__spec" x={center} y={box.y + 83} textAnchor="middle" style={{ fontSize: specSize }}>
@@ -486,6 +511,8 @@ export interface SddvCanvasProps {
   scale?: number
   showWires?: boolean
   showPlaques?: boolean
+  /** Квадратные коды аппаратов на корпусах (1M) */
+  showCodes?: boolean
   selectedId?: string | null
   onSelect?: (id: string | null) => void
   voltageV?: number
@@ -502,6 +529,7 @@ export function SddvCanvas({
   scale = 1,
   showWires = true,
   showPlaques = true,
+  showCodes = true,
   selectedId,
   onSelect,
   voltageV = 230,
@@ -718,6 +746,7 @@ export function SddvCanvas({
               voltageV={voltageV}
               index={index}
               previewOff={previewOff.has(module.id)}
+              code={showCodes ? deviceCode(model.id, module.tag) : undefined}
               onHover={setHoverId}
               onSelect={(id) => select(selected === id ? null : id)}
               onToggle={toggleLever}

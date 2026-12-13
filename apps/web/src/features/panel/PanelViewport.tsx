@@ -2,6 +2,7 @@ import type { PanelDerived, PanelWire, StickerTemplate } from '@nocturne/core'
 import { DEVICE_KIND_META, WIRE_NET_META } from '@nocturne/core'
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
 import { StickerSvgContent } from './StickerSvg'
+import { MOD_H, MOD_W, PAD_X, PAD_Y, RAIL_GAP_Y } from './panelGeometry'
 
 export type PanelTool = 'select' | 'wire' | 'unwire'
 export type PanelViewMode = '2d' | 'iso'
@@ -54,16 +55,11 @@ interface PinTarget {
   label: string
 }
 
-const MOD_W = 28
-const MOD_H = 92
-const RAIL_GAP_Y = 148
-const PAD_X = 68
-const PAD_Y = 66
-const STICKER_W = 116
-const STICKER_H = 34
 const MIN_ZOOM = 0.45
 const MAX_ZOOM = 3
 const FOCUS_ZOOM = 1.7
+const STICKER_W = 60
+const STICKER_H = 30
 
 function clampZoom(value: number): number {
   return Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, +value.toFixed(3)))
@@ -961,10 +957,27 @@ export function PanelViewport(props: PanelViewportProps) {
               ? `matrix(${(0.92 * scale).toFixed(3)}, ${(0.19 * scale).toFixed(3)}, 0, ${(0.95 * scale).toFixed(3)}, ${pos.x.toFixed(1)}, ${pos.y.toFixed(1)})`
               : `translate(${pos.x.toFixed(1)}, ${pos.y.toFixed(1)}) rotate(${rotate}) scale(${scale})`
             const isLabel = sticker.category === 'label'
-            const width =
-              sticker.shape === 'round' ? 44 : isLabel ? 200 : sticker.category === 'brand' ? STICKER_W : sticker.shape === 'hazard' ? 98 : 104
-            const height =
-              sticker.shape === 'round' ? 44 : isLabel ? 72 : sticker.category === 'brand' || sticker.shape === 'hazard' ? STICKER_H : 30
+            const isCode = sticker.shape === 'code' || sticker.category === 'code'
+            const width = isCode
+              ? 28
+              : sticker.shape === 'round'
+                ? 44
+                : isLabel
+                  ? 200
+                  : sticker.category === 'brand'
+                    ? STICKER_W
+                    : sticker.shape === 'hazard'
+                      ? 98
+                      : 104
+            const height = isCode
+              ? 28
+              : sticker.shape === 'round'
+                ? 44
+                : isLabel
+                  ? 72
+                  : sticker.category === 'brand' || sticker.shape === 'hazard'
+                    ? STICKER_H
+                    : 30
             const locked = sticker.locked === true
             const isSelected = selectedStickerId === sticker.id
 
