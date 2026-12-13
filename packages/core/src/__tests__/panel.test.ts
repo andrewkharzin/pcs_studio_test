@@ -1,6 +1,16 @@
 import { describe, expect, it } from 'vitest'
+import { isValidDeviceCode } from '../codes'
 import { buildModel, createDemoModel, createEmptyModel } from '../model'
-import { addSticker, buildPanel, composePanel, placeModule, removeDevice, shiftDevice } from '../panel'
+import {
+  addSticker,
+  buildPanel,
+  composePanel,
+  createDeviceLabels,
+  findDeviceByCode,
+  placeModule,
+  removeDevice,
+  shiftDevice,
+} from '../panel'
 import { STICKER_TEMPLATES } from '../panelCatalog'
 
 describe('buildPanel', () => {
@@ -65,5 +75,23 @@ describe('buildPanel', () => {
     addSticker(model, STICKER_TEMPLATES[0])
     expect(model.panel.stickers).toHaveLength(1)
     expect(model.panel.stickers[0]?.templateId).toBe(STICKER_TEMPLATES[0]?.id)
+  })
+
+  it('этикетки аппаратов получают код, а код ведёт обратно на аппарат', () => {
+    const model = createDemoModel('proj-1')
+    const added = createDeviceLabels(model)
+    expect(added).toBe(model.devices.length)
+    expect(added).toBeGreaterThan(0)
+
+    const label = model.panel.stickers.find((sticker) => sticker.category === 'label')
+    expect(label?.code).toBeDefined()
+    expect(label?.deviceTag).toBeDefined()
+    expect(isValidDeviceCode(label?.code ?? '')).toBe(true)
+
+    const found = findDeviceByCode(model, label?.code ?? '')
+    expect(found?.tag).toBe(label?.deviceTag)
+
+    // Повторный вызов не дублирует этикетки
+    expect(createDeviceLabels(model)).toBe(0)
   })
 })

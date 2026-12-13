@@ -4,7 +4,9 @@ import {
   buildPanel,
   composePanel,
   connectWire,
+  createDeviceLabels,
   createStickerTemplate,
+  findDeviceByCode,
   placeModule,
   removeDevice,
   removeSticker,
@@ -20,14 +22,19 @@ import {
 } from '@nocturne/core'
 import { Button, Kpi, KpiRow, Panel, Tag } from '@nocturne/ui'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useParams, useSearchParams } from 'react-router-dom'
+import { useProjectAccess } from '@/features/collab/useProjectAccess'
 import { useProject } from '@/features/project/store'
 import { formatMoney } from '@/shared/lib/format'
+import { CodeScanner } from './CodeScanner'
 import { ConsumersDrawer } from './ConsumersDrawer'
 import { InspectorSidebar } from './InspectorSidebar'
+import { LabelSheet } from './LabelSheet'
 import { Oscilloscope } from './Oscilloscope'
 import { PaletteSidebar } from './PaletteSidebar'
 import { PanelViewport, type PanelTool, type PanelViewMode, type WireFilter } from './PanelViewport'
 import { usePanelSim } from './usePanelSim'
+import { WalkthroughDrawer } from './WalkthroughDrawer'
 import './panel.css'
 
 interface Toast {
@@ -37,6 +44,9 @@ interface Toast {
 }
 
 export function Component() {
+  const { projectId } = useParams<{ projectId: string }>()
+  const { access } = useProjectAccess(projectId ?? null)
+  const [searchParams] = useSearchParams()
   const model = useProject((state) => state.model)
   const derived = useProject((state) => state.derived)
   const mutate = useProject((state) => state.mutate)
@@ -66,6 +76,15 @@ export function Component() {
   )
   const panel = useMemo(() => buildPanel(model, derived, simInput), [model, derived, simInput])
 
+  // Переход из паспорта устройства: ?device=QF3 — выделяем и приближаем аппарат
+  useEffect(() => {
+    const tag = searchParams.get('device')
+    if (tag === null) return
+    const target = panel.modules.find((module) => module.tag.toUpperCase() === tag.toUpperCase())
+    if (target === undefined) return
+    queueMicrotask(() => handleSelectModule(target.id))
+  }, [searchParams, panel.modules])
+
   // Half-3D временно отключён: редактор работает в ортогональном 2D-плане.
   const viewMode: PanelViewMode = '2d'
   const [tool, setTool] = useState<PanelTool>('select')
@@ -79,6 +98,13 @@ export function Component() {
   const [selectedStickerId, setSelectedStickerId] = useState<string | null>(null)
   const [showScope, setShowScope] = useState(false)
   const [showConsumers, setShowConsumers] = useState(false)
+  const [scannerOpen, setScannerOpen] = useState(false)
+  const [sheetOpen, setSheetOpen] = useState(false)
+  const [walkOpen, setWalkOpen] = useState(false)
+  const [traceMode, setTraceMode] = useState(false)
+  const [tracePins, setTracePins] = useState<string[]>([])
+  const [traceResult, setTraceResult] = useState<{ a: string; b: string; connected: boolean; via: string } | null>(null)
+  const [traceWireIds, setTraceWireIds] = useState<ReadonlySet<string>>(() => new Set<string>())
 
   const [installingIds, setInstallingIds] = useState<Set<string>>(new Set())
   const [dismantlingIds, setDismantlingIds] = useState<Set<string>>(new Set())
@@ -272,6 +298,89 @@ export function Component() {
     toast(added > 0 ? `Добавлено ${added} стикеров по проекту` : 'Все стикеры уже размещены', added > 0 ? 'ok' : 'info')
   }
 
+  function handleDeviceLabels() {
+    let added = 0
+    mutate((draft) => {
+      added = createDeviceLabels(draft)
+    })
+    toast(added > 0 ? `Добавлено ${added} этикеток аппаратов` : 'Этикетки аппаратов уже созданы', added > 0 ? 'ok' : 'info')
+  }
+
+  function runTrace(a: string, b: string) {
+    const am = panel.byId.get(a)
+    const bm = panel.byId.get(b)
+    if (am === undefined || bm === undefined) return
+    const wireIds = new Set<string>()
+    let via = ''
+    for (const wire of panel.wires) {
+      const pair = [wire.fromDev, wire.toDev]
+      if (pair.includes(a) && pair.includes(b)) wireIds.add(wire.id)
+    }
+    if (wireIds.size > 0) {
+      via = 'напрямую'
+    } else if (am.parentId !== null && am.parentId === bm.parentId) {
+      for (const wire of panel.wires) {
+        if ((wire.fromDev === a && wire.toDev === am.parentId) || (wire.fromDev === am.parentId && wire.toDev === a)) wireIds.add(wire.id)
+        if ((wire.fromDev === b && wire.toDev === bm.parentId) || (wire.fromDev === bm.parentId && wire.toDev === b)) wireIds.add(wire.id)
+      }
+      via = `через ${panel.byId.get(am.parentId)?.tag ?? 'группу'}`
+    } else if (am.parentId === b) {
+      for (const wire of panel.wires) if (wire.fromDev === a && wire.toDev === b) wireIds.add(wire.id)
+      via = `${am.tag} в группе ${bm.tag}`
+    } else if (bm.parentId === a) {
+      for (const wire of panel.wires) if (wire.fromDev === b && wire.toDev === a) wireIds.add(wire.id)
+      via = `${bm.tag} в группе ${am.tag}`
+    }
+    setTraceResult({ a: am.tag, b: bm.tag, connected: wireIds.size > 0, via })
+    setTraceWireIds(wireIds)
+    toast(
+      wireIds.size > 0 ? `Прозвонка ${am.tag} ↔ ${bm.tag}: связь есть (${via})` : `${am.tag} и ${bm.tag}: проектной связи нет`,
+      wireIds.size > 0 ? 'ok' : 'warn',
+    )
+  }
+
+  function pickForTrace(id: string) {
+    const next = tracePins.includes(id) ? tracePins : [...tracePins, id].slice(-2)
+    setTracePins(next)
+    if (next.length === 2 && next[0] !== undefined && next[1] !== undefined) runTrace(next[0], next[1])
+  }
+
+  function handleModuleClick(id: string | null) {
+    if (traceMode && id !== null) {
+      pickForTrace(id)
+      return
+    }
+    handleSelectModule(id)
+  }
+
+  function handleScanResult(code: string) {
+    setScannerOpen(false)
+    const device = findDeviceByCode(model, code)
+    if (device === null) {
+      toast('Код не найден в этом щите', 'warn')
+      return
+    }
+    if (traceMode) {
+      pickForTrace(device.id)
+      toast(`${device.tag} выбран для прозвонки`, 'info')
+      return
+    }
+    handleSelectModule(device.id)
+    toast(`${device.tag} · ${device.name ?? ''}`, 'ok')
+  }
+
+  function toggleTrace() {
+    setTraceMode((value) => {
+      const next = !value
+      if (!next) {
+        setTracePins([])
+        setTraceResult(null)
+        setTraceWireIds(new Set<string>())
+      }
+      return next
+    })
+  }
+
   function handleCompose() {
     mutate((draft) => composePanel(draft))
     toast('Выполнена авто-компоновка DIN', 'ok')
@@ -405,6 +514,21 @@ export function Component() {
           <button type="button" className={`cad-chip${showConsumers ? ' on' : ''}`} onClick={() => setShowConsumers((value) => !value)}>
             Потребители
           </button>
+          <button type="button" className={`cad-chip${traceMode ? ' on' : ''}`} aria-pressed={traceMode} onClick={toggleTrace}>
+            Прозвонка
+          </button>
+          <button type="button" className="cad-chip" onClick={() => setScannerOpen(true)}>
+            Сканировать
+          </button>
+          <button type="button" className="cad-chip" onClick={handleDeviceLabels}>
+            Этикетки
+          </button>
+          <button type="button" className="cad-chip" onClick={() => setSheetOpen(true)}>
+            Лист A4
+          </button>
+          <button type="button" className={`cad-chip${walkOpen ? ' on' : ''}`} aria-pressed={walkOpen} onClick={() => setWalkOpen((value) => !value)}>
+            Обход
+          </button>
           <Button variant="ok" size="sm" disabled={sequencing} onClick={runAssembly}>
             Сборка
           </Button>
@@ -449,6 +573,57 @@ export function Component() {
       </div>
 
 
+      {traceMode && (
+        <div className="cad-trace">
+          <b>Прозвонка связей</b>
+          <span className="sm">
+            {tracePins.length === 0
+              ? 'Отсканируйте или выберите два аппарата — проверим проектную связь'
+              : tracePins.length === 1
+                ? `Первый: ${panel.byId.get(tracePins[0] ?? '')?.tag ?? '—'} · выберите второй`
+                : traceResult !== null
+                  ? traceResult.connected
+                    ? `${traceResult.a} ↔ ${traceResult.b}: связь есть (${traceResult.via})`
+                    : `${traceResult.a} и ${traceResult.b}: проектной связи нет`
+                  : ''}
+          </span>
+          {tracePins.length > 0 && (
+            <button
+              type="button"
+              className="cad-chip"
+              onClick={() => {
+                setTracePins([])
+                setTraceResult(null)
+                setTraceWireIds(new Set<string>())
+              }}
+            >
+              Сбросить
+            </button>
+          )}
+        </div>
+      )}
+
+      {scannerOpen && (
+        <CodeScanner
+          onClose={() => setScannerOpen(false)}
+          onDetected={handleScanResult}
+          hint={traceMode ? 'Сканируйте два аппарата для прозвонки' : 'Отсканируйте этикетку аппарата, чтобы найти его в щите'}
+        />
+      )}
+
+      {sheetOpen && <LabelSheet model={model} panel={panel} onClose={() => setSheetOpen(false)} />}
+
+      {walkOpen && (
+        <WalkthroughDrawer
+          model={model}
+          panel={panel}
+          projectId={projectId}
+          canTrack={access.canComment}
+          onSelectDevice={handleSelectModule}
+          onClose={() => setWalkOpen(false)}
+        />
+      )}
+
       {showConsumers && (
         <ConsumersDrawer
           model={model}
@@ -489,6 +664,7 @@ export function Component() {
           onCreateSticker={handleCreateTemplate}
           onDeleteTemplate={handleDeleteTemplate}
           onAutoStickers={handleAutoStickers}
+          onDeviceLabels={handleDeviceLabels}
         />
 
         <PanelViewport
@@ -501,6 +677,7 @@ export function Component() {
           wireFilter={wireFilter}
           selectedId={selectedId}
           selectedStickerId={selectedStickerId}
+          highlightWireIds={traceWireIds}
           energyKwh={energyKwh}
           timerActive={timerActive}
           contactorClosed={contactorClosed}
@@ -510,7 +687,7 @@ export function Component() {
           dismantlingWireIds={dismantlingWireIds}
           assemblyStep={assemblyStep}
           wireAnimProgress={wireAnimProgress}
-          onSelectModule={handleSelectModule}
+          onSelectModule={handleModuleClick}
           onSelectSticker={(id) => {
             setSelectedStickerId(id)
             if (id) setSelectedId(null)
@@ -534,6 +711,7 @@ export function Component() {
           panel={panel}
           selected={selectedModule}
           selectedSticker={selectedSticker}
+          projectId={projectId}
           voltageV={voltageV}
           timerActive={timerActive}
           contactorClosed={contactorClosed}

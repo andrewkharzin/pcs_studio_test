@@ -3,7 +3,7 @@ import { consumerCategorySchema, phaseLabelSchema, wiringMethodSchema } from './
 import { phaseCountSchema } from './project'
 
 export const wireNetSchema = z.enum(['L1', 'L2', 'L3', 'N', 'PE', 'BUS', 'CTRL'])
-export const stickerCategorySchema = z.enum(['brand', 'consumer', 'special'])
+export const stickerCategorySchema = z.enum(['brand', 'consumer', 'special', 'label'])
 export const stickerShapeSchema = z.enum(['badge', 'hazard', 'plaque', 'round'])
 export const stickerIconSchema = z.enum([
   'lamp',
@@ -52,6 +52,8 @@ export const stickerTemplateSchema = z.object({
   brandKey: z.string().max(16).optional(),
   shape: stickerShapeSchema.optional(),
   custom: z.boolean().optional(),
+  deviceTag: z.string().max(24).optional(),
+  code: z.string().max(64).optional(),
 })
 
 export const placedStickerSchema = stickerTemplateSchema.extend({
@@ -60,6 +62,9 @@ export const placedStickerSchema = stickerTemplateSchema.extend({
   y: z.number().min(0).max(4000),
   scale: z.number().min(0.4).max(2.5).default(1),
   onCover: z.boolean().default(true),
+  rotation: z.number().min(-360).max(360).optional(),
+  locked: z.boolean().optional(),
+  z: z.number().int().optional(),
 })
 
 export const panelCustomWireSchema = z.object({

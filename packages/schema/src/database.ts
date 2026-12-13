@@ -252,6 +252,24 @@ export type ProjectEventRow = {
   created_at: string
 }
 
+/** Состояние монтажа аппарата (миграция 0020, «монтажный обход») */
+export type DeviceInstallStatus = 'pending' | 'installed' | 'verified' | 'issue'
+
+export type DeviceInstallationRow = {
+  id: string
+  project_id: string
+  org_id: string
+  device_tag: string
+  device_id: string | null
+  status: DeviceInstallStatus
+  note: string | null
+  photo_path: string | null
+  checked_by: string | null
+  checked_at: string
+  created_at: string
+  updated_at: string
+}
+
 /** Строка RPC my_project_access: права текущего пользователя в проекте */
 export type ProjectAccessRow = {
   can_view: boolean
@@ -468,6 +486,7 @@ export type Database = {
       project_proposals: DbTable<ProjectProposalRow>
       project_comments: DbTable<ProjectCommentRow>
       project_events: DbTable<ProjectEventRow>
+      device_installations: DbTable<DeviceInstallationRow>
       catalog_categories: DbTable<CatalogCategoryRow>
       canonical_components: DbTable<CanonicalComponentRow>
       catalog_user_components: DbTable<UserComponentRow>
@@ -600,6 +619,25 @@ export type Database = {
       project_events_list: {
         Args: { p_project: string; p_limit?: number; p_offset?: number }
         Returns: ProjectEventRow[]
+      }
+      log_device_installation: {
+        Args: {
+          p_project: string
+          p_device_tag: string
+          p_status?: string
+          p_note?: string | null
+          p_photo_path?: string | null
+          p_device_id?: string | null
+        }
+        Returns: DeviceInstallationRow
+      }
+      device_installations_list: {
+        Args: { p_project: string }
+        Returns: DeviceInstallationRow[]
+      }
+      reset_device_installation: {
+        Args: { p_project: string; p_device_tag: string }
+        Returns: undefined
       }
       catalog_effective_components: {
         Args: {

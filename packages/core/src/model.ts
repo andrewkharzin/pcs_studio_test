@@ -36,7 +36,7 @@ export type PhaseLabel = 'L1' | 'L2' | 'L3'
 /** Жилы и шины, которыми рисуется монтаж щита (палитра VoltGrid) */
 export type WireNet = 'L1' | 'L2' | 'L3' | 'N' | 'PE' | 'BUS' | 'CTRL'
 
-export type StickerCategory = 'brand' | 'consumer' | 'special'
+export type StickerCategory = 'brand' | 'consumer' | 'special' | 'label'
 
 export type StickerIconId =
   | 'lamp'
@@ -69,6 +69,10 @@ export interface StickerTemplate {
   brandKey?: string
   shape?: StickerShape
   custom?: boolean
+  /** Привязка к аппарату: используется в этикетках с кодом */
+  deviceTag?: string
+  /** Машиночитаемый код аппарата (NCT-…) */
+  code?: string
 }
 
 export interface PlacedSticker extends StickerTemplate {
@@ -77,6 +81,12 @@ export interface PlacedSticker extends StickerTemplate {
   y: number
   scale: number
   onCover: boolean
+  /** Поворот этикетки на листе, градусы */
+  rotation?: number
+  /** Зафиксирована: не двигается перетаскиванием */
+  locked?: boolean
+  /** Порядок отрисовки поверх/под другими стикерами */
+  z?: number
 }
 
 /** Пользовательский провод, проложенный вручную в редакторе щита */

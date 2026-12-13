@@ -1,4 +1,6 @@
+import { code128, deviceCodeUrl } from '@nocturne/core'
 import type { StickerIconId } from '@nocturne/core'
+import { qrPath } from '@/shared/lib/qr'
 
 /** Иконки стикеров — те же глифы, что в VoltGrid, в 22×22 сетке */
 export function StickerIconPaths({ icon, color }: { icon: StickerIconId; color: string }) {
@@ -130,7 +132,7 @@ const BRAND_LABEL: Record<string, string> = {
 }
 
 interface StickerContentProps {
-  category: 'brand' | 'consumer' | 'special'
+  category: 'brand' | 'consumer' | 'special' | 'label'
   title: string
   subtitle?: string
   icon: StickerIconId
@@ -138,12 +140,76 @@ interface StickerContentProps {
   bg: string
   brandKey?: string
   shape?: 'badge' | 'hazard' | 'plaque' | 'round'
+  deviceTag?: string
+  code?: string
 }
 
-/** SVG-содержимое стикера: бренд-шильд, потребительская плашка, спецзнак */
+/** Этикетка аппарата: обозначение, номинал и машиночитаемый код (Code128 + QR) */
+function DeviceLabelContent({ props }: { props: StickerContentProps }) {
+  const { title, subtitle, color, bg, code } = props
+  const raw = code && code.length > 0 ? code : title
+  let barcode: { bars: readonly { x: number; width: number }[]; width: number } | null = null
+  try {
+    barcode = code128(raw)
+  } catch {
+    barcode = null
+  }
+  const origin = typeof window === 'undefined' ? '' : window.location.origin
+  const deepLink = code ? deviceCodeUrl(code, origin) : raw
+  const qr = qrPath(deepLink, { moduleSize: 1, margin: 1 })
+  const qrBox = 28
+  const qrScale = qr.size > 0 ? qrBox / qr.size : 1
+  const stripX = 8
+  const stripY = 33
+  const stripW = 104
+  const stripH = 11
+  const scaleX = barcode !== null && barcode.width > 0 ? stripW / barcode.width : 0
+  const ink = '#0f1114'
+
+  return (
+    <g>
+      <rect x={0} y={0} width={120} height={52} rx={4} fill={bg} stroke={color} strokeWidth={1.2} />
+      <rect x={1} y={1} width={4} height={50} rx={1.5} fill={color} />
+      <text x={10} y={16} fill="#EDF0F3" fontSize={13} fontWeight={800} fontFamily="'SFMono-Regular', ui-monospace, monospace">
+        {title.slice(0, 12)}
+      </text>
+      {subtitle && (
+        <text x={10} y={26} fill="#9BA4AE" fontSize={7} fontFamily="'SFMono-Regular', ui-monospace, monospace">
+          {subtitle.slice(0, 16)}
+        </text>
+      )}
+      <g transform={`translate(${120 - 6 - qrBox} 6) scale(${qrScale})`}>
+        <path d={qr.d} fill="#EDF0F3" />
+      </g>
+      {barcode !== null && (
+        <g>
+          {barcode.bars.map((bar, index) => (
+            <rect
+              key={index}
+              x={stripX + bar.x * scaleX}
+              y={stripY}
+              width={Math.max(0.5, bar.width * scaleX)}
+              height={stripH}
+              fill="#EDF0F3"
+            />
+          ))}
+        </g>
+      )}
+      <text x={120 / 2} y={49} textAnchor="middle" fill={color} fontSize={6.5} fontFamily="'SFMono-Regular', ui-monospace, monospace" letterSpacing={0.5}>
+        {raw.slice(0, 30)}
+      </text>
+      <rect x={1} y={1} width={118} height={50} rx={3.5} fill="none" stroke={ink} strokeOpacity={0.18} strokeWidth={0.6} />
+    </g>
+  )
+}
+
+/** SVG-содержимое стикера: бренд-шильд, потребительская плашка, спецзнак, этикетка аппарата */
 export function StickerSvgContent(props: StickerContentProps | { sticker: StickerContentProps }) {
   const sticker: StickerContentProps = 'sticker' in props ? props.sticker : props
   const { category, title, subtitle, icon, color, bg, brandKey, shape } = sticker
+  if (category === 'label') {
+    return <DeviceLabelContent props={sticker} />
+  }
   if (category === 'brand') {
     return (
       <g>

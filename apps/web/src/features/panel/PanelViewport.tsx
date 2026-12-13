@@ -1,6 +1,6 @@
 import type { PanelDerived, PanelWire, StickerTemplate } from '@nocturne/core'
 import { DEVICE_KIND_META, WIRE_NET_META } from '@nocturne/core'
-import { useMemo, useRef, useState, type CSSProperties } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
 import { StickerSvgContent } from './StickerSvg'
 
 export type PanelTool = 'select' | 'wire' | 'unwire'
@@ -17,6 +17,8 @@ export interface PanelViewportProps {
   wireFilter: WireFilter
   selectedId: string | null
   selectedStickerId: string | null
+  /** Провода для принудительной подсветки (прозвонка связей) */
+  highlightWireIds?: ReadonlySet<string>
   energyKwh: number
   timerActive: boolean
   contactorClosed: boolean
@@ -59,6 +61,13 @@ const PAD_X = 68
 const PAD_Y = 66
 const STICKER_W = 116
 const STICKER_H = 34
+const MIN_ZOOM = 0.45
+const MAX_ZOOM = 3
+const FOCUS_ZOOM = 1.7
+
+function clampZoom(value: number): number {
+  return Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, +value.toFixed(3)))
+}
 
 export function PanelViewport(props: PanelViewportProps) {
   const {
@@ -82,10 +91,14 @@ export function PanelViewport(props: PanelViewportProps) {
   } = props
 
   const svgRef = useRef<SVGSVGElement | null>(null)
+  const scrollRef = useRef<HTMLDivElement | null>(null)
+  const pendingScroll = useRef<{ left: number; top: number } | null>(null)
+  const focusRef = useRef<(id: string) => void>(() => {})
   const [pendingPin, setPendingPin] = useState<PinTarget | null>(null)
   const [hoveredWireId, setHoveredWireId] = useState<string | null>(null)
   const [dragRail, setDragRail] = useState<number | null>(null)
   const [zoom, setZoom] = useState(1)
+  const [followSelection, setFollowSelection] = useState(true)
   const [dragSticker, setDragSticker] = useState<{ id: string; sx: number; sy: number; ox: number; oy: number } | null>(null)
 
   const showIso = viewMode === 'iso'
@@ -339,6 +352,12 @@ export function PanelViewport(props: PanelViewportProps) {
                     strokeWidth={bottomActive ? 2 : 1}
                     onClick={(event) => handlePinClick(module.id, `b${p}`, `${module.tag} низ #${p + 1}`, event)}
                   />
+                  {zoom >= 1.6 && (
+                    <g fill="#7a8490" fontFamily="JetBrains Mono, monospace" fontWeight={700} textAnchor="middle">
+                      <text x={px} y={7} fontSize={5.4}>{p * 2 + 1}</text>
+                      <text x={px} y={h - 2} fontSize={5.4}>{p * 2 + 2}</text>
+                    </g>
+                  )}
                 </g>
               )
             })}
@@ -523,6 +542,75 @@ export function PanelViewport(props: PanelViewportProps) {
     )
   }
 
+  // Камера: применение отложенного скролла после перерисовки под новый масштаб
+  useLayoutEffect(() => {
+    const node = scrollRef.current
+    const pending = pendingScroll.current
+    if (node !== null && pending !== null) {
+      node.scrollLeft = pending.left
+      node.scrollTop = pending.top
+      pendingScroll.current = null
+    }
+  }, [zoom])
+
+  // Ctrl/⌘ + колесо — зум к курсору; обычное колесо прокручивает холст
+  useEffect(() => {
+    const node = scrollRef.current
+    if (node === null) return
+    const onWheel = (event: WheelEvent) => {
+      if (!(event.ctrlKey || event.metaKey)) return
+      event.preventDefault()
+      const next = clampZoom(zoom + (event.deltaY < 0 ? 1 : -1) * 0.12)
+      if (next === zoom) return
+      const rect = node.getBoundingClientRect()
+      const ratio = next / zoom
+      pendingScroll.current = {
+        left: (event.clientX - rect.left + node.scrollLeft) * ratio - (event.clientX - rect.left),
+        top: (event.clientY - rect.top + node.scrollTop) * ratio - (event.clientY - rect.top),
+      }
+      setZoom(next)
+    }
+    node.addEventListener('wheel', onWheel, { passive: false })
+    return () => node.removeEventListener('wheel', onWheel)
+  }, [zoom])
+
+  /** Зум на аппарат с центрированием в видимой области */
+  function focusModule(id: string, targetZoom = zoom) {
+    const item = layout.mods.find((mod) => mod.module.id === id)
+    const node = scrollRef.current
+    const svg = svgRef.current
+    if (item === undefined || node === null || svg === null) return
+    const next = clampZoom(Math.max(targetZoom, FOCUS_ZOOM))
+    const svgRect = svg.getBoundingClientRect()
+    const scrollRect = node.getBoundingClientRect()
+    const target = {
+      left: svgRect.left - scrollRect.left + node.scrollLeft + (item.x + item.w / 2) * next - node.clientWidth / 2,
+      top: svgRect.top - scrollRect.top + node.scrollTop + (item.y + item.h / 2) * next - node.clientHeight / 2,
+    }
+    if (next === zoom) node.scrollTo({ left: target.left, top: target.top, behavior: 'smooth' })
+    else {
+      pendingScroll.current = target
+      setZoom(next)
+    }
+  }
+
+  function fitView() {
+    const node = scrollRef.current
+    if (node === null) return
+    pendingScroll.current = { left: 0, top: 0 }
+    setZoom(clampZoom(Math.min((node.clientWidth - 28) / svgW, (node.clientHeight - 28) / svgH, 1)))
+  }
+
+  useEffect(() => {
+    focusRef.current = focusModule
+  })
+
+  useEffect(() => {
+    if (!followSelection || selectedId === null) return
+    const id = selectedId
+    queueMicrotask(() => focusRef.current(id))
+  }, [selectedId, followSelection])
+
   return (
     <div className="cad-stage">
       <div className="cad-stage-bar">
@@ -531,21 +619,34 @@ export function PanelViewport(props: PanelViewportProps) {
         </span>
         <div className="acts">
           {pendingPin && <span className="hint">Соединение от {pendingPin.label} → выберите вторую клемму</span>}
-          <button type="button" className="chip" onClick={() => setZoom((z) => Math.max(0.7, +(z - 0.1).toFixed(2)))}>
+          <button type="button" className="chip" onClick={() => setZoom((z) => clampZoom(z - 0.15))} aria-label="Уменьшить">
             −
           </button>
           <span className="mono sm">{Math.round(zoom * 100)}%</span>
-          <button type="button" className="chip" onClick={() => setZoom((z) => Math.min(1.5, +(z + 0.1).toFixed(2)))}>
+          <button type="button" className="chip" onClick={() => setZoom((z) => clampZoom(z + 0.15))} aria-label="Увеличить">
             +
+          </button>
+          <button type="button" className="chip" onClick={fitView}>
+            Вписать
           </button>
           <button type="button" className="chip" onClick={() => setZoom(1)}>
             1:1
+          </button>
+          <button
+            type="button"
+            className={`chip${followSelection ? ' on' : ''}`}
+            aria-pressed={followSelection}
+            title="Зум и центрирование при выборе аппарата"
+            onClick={() => setFollowSelection((value) => !value)}
+          >
+            Следить
           </button>
         </div>
       </div>
 
       <div
         className="cad-scroll"
+        ref={scrollRef}
         onClick={() => {
           setPendingPin(null)
           props.onSelectModule(null)
@@ -749,8 +850,9 @@ export function PanelViewport(props: PanelViewportProps) {
           {renderedWires.map(({ wire, index, d, start, end }) => {
             if (wireAnimProgress !== null && index >= wireAnimProgress) return null
             const color = WIRE_NET_META[wire.color]?.color ?? '#FF6B2C'
-            const isHot = hotSet !== null && (hotSet.has(wire.net) || hotSet.has(wire.fromDev) || hotSet.has(wire.toDev))
-            const isDim = hotSet !== null && !isHot
+            const forced = props.highlightWireIds?.has(wire.id) ?? false
+            const isHot = forced || (hotSet !== null && (hotSet.has(wire.net) || hotSet.has(wire.fromDev) || hotSet.has(wire.toDev)))
+            const isDim = hotSet !== null && !isHot && !forced
             const isHovered = hoveredWireId === wire.id
             const isCut = dismantlingWireIds.has(wire.id)
             const strokeWidth = (wire.type === 'bus' ? 3 : 2.4) + (isHovered || isHot ? 1.2 : 0)
@@ -825,24 +927,29 @@ export function PanelViewport(props: PanelViewportProps) {
             </g>
           )}
 
-          {panel.stickers.map((sticker) => {
+          {[...panel.stickers].sort((a, b) => (a.z ?? 0) - (b.z ?? 0)).map((sticker) => {
             const z = showIso ? (sticker.onCover && showCover ? 53 : 43) : 0
             const pos = project(sticker.x, sticker.y, z)
             const scale = sticker.scale || 1
+            const rotate = sticker.rotation ?? 0
             const transform = showIso
               ? `matrix(${(0.92 * scale).toFixed(3)}, ${(0.19 * scale).toFixed(3)}, 0, ${(0.95 * scale).toFixed(3)}, ${pos.x.toFixed(1)}, ${pos.y.toFixed(1)})`
-              : `translate(${pos.x.toFixed(1)}, ${pos.y.toFixed(1)}) scale(${scale})`
-            const width = sticker.shape === 'round' ? 44 : sticker.category === 'brand' ? STICKER_W : sticker.shape === 'hazard' ? 98 : 104
-            const height = sticker.shape === 'round' ? 44 : sticker.category === 'brand' || sticker.shape === 'hazard' ? STICKER_H : 30
+              : `translate(${pos.x.toFixed(1)}, ${pos.y.toFixed(1)}) rotate(${rotate}) scale(${scale})`
+            const isLabel = sticker.category === 'label'
+            const width =
+              sticker.shape === 'round' ? 44 : isLabel ? 120 : sticker.category === 'brand' ? STICKER_W : sticker.shape === 'hazard' ? 98 : 104
+            const height =
+              sticker.shape === 'round' ? 44 : isLabel ? 52 : sticker.category === 'brand' || sticker.shape === 'hazard' ? STICKER_H : 30
+            const locked = sticker.locked === true
             const isSelected = selectedStickerId === sticker.id
 
             return (
               <g
                 key={sticker.id}
                 transform={transform}
-                style={{ cursor: tool === 'unwire' ? 'pointer' : 'grab' }}
+                style={{ cursor: tool === 'unwire' ? 'pointer' : locked ? 'default' : 'grab' }}
                 onPointerDown={(event) => {
-                  if (tool === 'unwire' || !svgRef.current) return
+                  if (tool === 'unwire' || locked || !svgRef.current) return
                   event.stopPropagation()
                   const rect = svgRef.current.getBoundingClientRect()
                   setDragSticker({

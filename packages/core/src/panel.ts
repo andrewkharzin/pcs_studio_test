@@ -1,5 +1,6 @@
 import { CABLE_AMPACITY, lineCurrent, phaseImbalance } from './calc'
 import { BRANDS } from './catalog'
+import { deviceCode, parseDeviceCode } from './codes'
 import {
   autoArrangeDevices,
   composePanelDevices,
@@ -13,11 +14,13 @@ import {
   type PlacedSticker,
   type ProjectDevice,
   type ProjectModel,
+  type StickerIconId,
   type StickerTemplate,
   type WireNet,
 } from './model'
 import {
   CABLE_PRICE_PER_M,
+  DEVICE_KIND_META,
   PANEL_ENCLOSURE_SIZES,
   PANEL_PALETTE,
   STICKER_TEMPLATES,
@@ -926,6 +929,8 @@ export function addSticker(
     bg: template.bg,
     brandKey: template.brandKey,
     shape: template.shape,
+    deviceTag: template.deviceTag,
+    code: template.code,
     x: Math.round(x ?? defaultX),
     y: Math.round(y ?? defaultY),
     scale: 1,
@@ -988,6 +993,64 @@ export function autoStickers(draft: ProjectModel): number {
 
   for (const template of toAdd) addSticker(draft, template)
   return toAdd.length
+}
+
+/** Иконка этикетки по типу аппарата */
+const DEVICE_STICKER_ICON: Record<DeviceKind, StickerIconId> = {
+  main: 'zap',
+  mcb: 'zap',
+  rcd: 'shield',
+  rcbo: 'shield',
+  spd: 'zap',
+  relay: 'cpu',
+  meter: 'cpu',
+  lamp: 'lamp',
+  blank: 'award',
+  switch: 'zap',
+  contactor: 'cpu',
+  timer: 'cpu',
+  terminal: 'earth',
+  other: 'award',
+}
+
+/** Шаблон этикетки аппарата: обозначение, номинал и машиночитаемый код */
+export function deviceLabelTemplate(projectId: string, device: ProjectDevice): StickerTemplate {
+  const meta = DEVICE_KIND_META[device.kind]
+  return {
+    id: `tpl-label-${device.id}`,
+    category: 'label',
+    title: device.tag,
+    subtitle: device.rating ?? meta.name,
+    icon: DEVICE_STICKER_ICON[device.kind],
+    color: meta.color,
+    bg: '#10141a',
+    shape: 'plaque',
+    deviceTag: device.tag,
+    code: deviceCode(projectId, device.tag),
+  }
+}
+
+/** Раскладывает этикетки с кодами для аппаратов, у которых их ещё нет */
+export function createDeviceLabels(draft: ProjectModel): number {
+  const existing = new Set(
+    draft.panel.stickers.filter((sticker) => sticker.category === 'label').map((sticker) => sticker.deviceTag),
+  )
+  let added = 0
+  for (const device of draft.devices) {
+    if (existing.has(device.tag)) continue
+    const template = deviceLabelTemplate(draft.id, device)
+    addSticker(draft, template, 72 + (added % 4) * 124, 176 + Math.floor(added / 4) * 60)
+    existing.add(device.tag)
+    added += 1
+  }
+  return added
+}
+
+/** Аппарат по отсканированному коду — для мобильной страницы и «прозвонки» */
+export function findDeviceByCode(model: ProjectModel, code: string): ProjectDevice | null {
+  const parsed = parseDeviceCode(code)
+  if (parsed === null) return null
+  return model.devices.find((device) => device.tag.toUpperCase() === parsed.tag) ?? null
 }
 
 /** Прокладывает пользовательский провод */

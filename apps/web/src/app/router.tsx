@@ -53,6 +53,7 @@ export const router = createBrowserRouter([
     ],
   },
   { path: '/sddv/:projectId', lazy: () => import('@/features/sddv/window') },
+  { path: '/device/:code', lazy: () => import('@/features/device/route') },
   { path: '/share/:token', element: <PublicViewer /> },
   { path: '*', element: <Landing /> },
 ])

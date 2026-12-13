@@ -114,3 +114,40 @@
 .cad-sticker-prev { width: 94px; height: 30px; flex: none; }
 
 .cad-seg button:disabled { opacity: 0.38; cursor: not-allowed; }
+
+/* Прозвонка связей и код аппарата */
+.cad-trace { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; padding: 10px 14px; border: 1px solid rgba(79, 191, 139, 0.35); background: rgba(79, 191, 139, 0.06); border-radius: var(--r); }
+.cad-trace b { color: var(--ok); font-size: 11.5px; letter-spacing: 0.06em; text-transform: uppercase; }
+.cad-trace .sm { flex: 1 1 240px; color: var(--ink2); }
+.cad-code { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 8px 10px; border: 1px dashed var(--line); border-radius: 9px; background: rgba(0, 0, 0, 0.2); }
+.cad-code .chip { flex: none; }
+
+/* Сканер кода */
+.dlg__panel--scan { width: min(100%, 520px); }
+.scan-frame { position: relative; aspect-ratio: 4 / 3; border-radius: 12px; overflow: hidden; background: #05070a; border: 1px solid var(--line); display: grid; place-items: center; }
+.scan-video { width: 100%; height: 100%; object-fit: cover; }
+.scan-reticle { position: absolute; inset: 16%; border: 2px solid rgba(255, 107, 44, 0.8); border-radius: 12px; box-shadow: 0 0 0 9999px rgba(0, 0, 0, 0.35); animation: scan-pulse 1.6s var(--e) infinite; }
+@keyframes scan-pulse { 0%, 100% { opacity: 0.6; } 50% { opacity: 1; } }
+.scan-state { position: absolute; bottom: 12px; font-size: 12px; color: var(--ink2); background: rgba(0, 0, 0, 0.6); padding: 4px 10px; border-radius: 999px; }
+.scan-state--err { color: var(--err); }
+.scan-manual { display: flex; gap: 8px; align-items: center; }
+.scan-manual input { flex: 1; }
+@media (prefers-reduced-motion: reduce) { .scan-reticle { animation: none; } }
+
+/* Табы инспектора */
+.cad-insp__tabs { display: grid; grid-auto-flow: column; gap: 3px; background: rgba(0, 0, 0, 0.28); border: 1px solid var(--line2); border-radius: 10px; padding: 3px; }
+.cad-insp__tabs button { display: inline-flex; align-items: center; justify-content: center; gap: 6px; padding: 8px 6px; border-radius: 7px; font-size: 11px; font-weight: 600; color: var(--ink2); white-space: nowrap; transition: 0.2s; }
+.cad-insp__tabs button i { font-style: normal; font-family: var(--font-display); font-size: 10px; color: var(--or2); }
+.cad-insp__tabs button:hover { color: var(--ink); background: var(--card2); }
+.cad-insp__tabs button.on { background: var(--or); color: #121417; }
+.cad-insp__tabs button.on i { color: #121417; }
+
+/* Монтажный обход */
+.walk-bar { height: 6px; border-radius: 999px; background: rgba(0, 0, 0, 0.35); overflow: hidden; }
+.walk-bar i { display: block; height: 100%; border-radius: 999px; background: linear-gradient(90deg, var(--or), var(--ok)); transition: width 0.3s var(--e); }
+.walk-list { display: flex; flex-direction: column; gap: 4px; max-height: 340px; overflow: auto; }
+.walk-row { display: grid; grid-template-columns: auto 1fr auto auto; align-items: center; gap: 8px; padding: 5px 8px; border: 1px solid var(--line2); border-radius: 9px; background: rgba(0, 0, 0, 0.2); }
+.walk-row__tag { font-family: var(--font-display); font-weight: 700; font-size: 11.5px; color: var(--or2); padding: 2px 6px; border: 1px solid var(--line); border-radius: 6px; }
+.walk-row__name { font-size: 11px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.walk-row__acts { display: flex; gap: 3px; }
+.walk-row__acts .chip { padding: 3px 7px; }

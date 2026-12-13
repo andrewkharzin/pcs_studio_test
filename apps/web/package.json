@@ -16,6 +16,7 @@
     "@nocturne/ui": "workspace:*",
     "@supabase/supabase-js": "^2.120.0",
     "immer": "^11.2.14",
+    "qrcode-generator": "2.0.4",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "react-router-dom": "^7.18.7",
