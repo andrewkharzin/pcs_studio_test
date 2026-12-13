@@ -196,3 +196,9 @@
 @media (prefers-reduced-motion: reduce) {
   .scan-scanline, .scan-sweep, .scan-radar, .scan-reticle { animation: none; }
 }
+
+.cad-qr { width: 46px; height: 46px; flex: none; border-radius: 5px; border: 1px solid var(--line); background: #fff; }
+.cad-insp .cad-code { align-items: center; }
+.cad-sticker-prev--sq { width: 30px; height: 30px; }
+.cad-insp .cad-pal-item { cursor: pointer; }
+.cad-insp .cad-wire time { flex: none; }

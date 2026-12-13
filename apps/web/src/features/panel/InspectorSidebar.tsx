@@ -1,16 +1,24 @@
 import type { PanelDerived, PanelModule, PanelWire, PlacedSticker } from '@nocturne/core'
-import { DEVICE_KIND_META, deviceCode, WIRE_NET_META } from '@nocturne/core'
+import { DEVICE_KIND_META, deviceCode, deviceCodeUrl, WIRE_NET_META } from '@nocturne/core'
 import { Panel, Tag } from '@nocturne/ui'
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
+import type { ProjectComment } from '@/entities/collab/api'
+import { qrPath } from '@/shared/lib/qr'
 import { formatMoney } from '@/shared/lib/format'
+import { StickerSvgContent } from './StickerSvg'
 
 export interface InspectorSidebarProps {
   panel: PanelDerived
   selected: PanelModule | null
   selectedSticker: PlacedSticker | null
   stickers: readonly PlacedSticker[]
+  comments: readonly ProjectComment[]
+  canComment: boolean
   projectId: string | undefined
+  onAddDeviceCode: (id: string) => void
+  onAddDeviceBrand: (id: string) => void
+  onAddComment: (tag: string, body: string) => void
   voltageV: number
   timerActive: boolean
   contactorClosed: boolean
@@ -43,6 +51,7 @@ export function InspectorSidebar(props: InspectorSidebarProps) {
   const { panel, selected, selectedSticker } = props
   const selectionKey = `${selected?.id ?? ''}|${selectedSticker?.id ?? ''}`
   const [pinned, setPinned] = useState<{ tab: Tab; key: string } | null>(null)
+  const [commentText, setCommentText] = useState('')
   const tab: Tab =
     pinned !== null && pinned.key === selectionKey
       ? pinned.tab
@@ -57,6 +66,15 @@ export function InspectorSidebar(props: InspectorSidebarProps) {
     ? panel.wires.filter((wire) => wire.fromDev === selected.id || wire.toDev === selected.id)
     : []
   const maxPhase = Math.max(panel.phaseLoadKw.L1, panel.phaseLoadKw.L2, panel.phaseLoadKw.L3, 1)
+  const deviceStickers = selected === null ? [] : props.stickers.filter((sticker) => sticker.deviceTag === selected.tag)
+  const deviceComments = selected === null ? [] : props.comments.filter((comment) => comment.deviceTag === selected.tag)
+  const deviceQr =
+    selected !== null && selected.kind !== 'blank' && props.projectId !== undefined
+      ? qrPath(
+          deviceCodeUrl(deviceCode(props.projectId, selected.tag), typeof window === 'undefined' ? '' : window.location.origin),
+          { moduleSize: 1, margin: 1 },
+        )
+      : null
 
   return (
     <div className="cad-insp">
@@ -273,12 +291,106 @@ export function InspectorSidebar(props: InspectorSidebarProps) {
 
                 {props.projectId !== undefined && selected.kind !== 'blank' && (
                   <div className="cad-code">
+                    {deviceQr !== null && (
+                      <svg className="cad-qr" viewBox={`0 0 ${deviceQr.size} ${deviceQr.size}`} role="img" aria-label="QR аппарата">
+                        <rect x={0} y={0} width={deviceQr.size} height={deviceQr.size} fill="#ffffff" />
+                        <path d={deviceQr.d} fill="#0d1114" />
+                      </svg>
+                    )}
                     <span className="mono xs">{deviceCode(props.projectId, selected.tag)}</span>
                     <Link className="chip" to={`/device/${deviceCode(props.projectId, selected.tag)}`} target="_blank" rel="noreferrer">
                       Паспорт
                     </Link>
                   </div>
                 )}
+
+                <div>
+                  <div className="cad-sec" style={{ marginBottom: 6 }}>
+                    Коды и стикеры <b>{deviceStickers.length}</b>
+                  </div>
+                  <div className="cad-chiprow" style={{ marginBottom: 6 }}>
+                    <button type="button" className="cad-chip" onClick={() => props.onAddDeviceCode(selected.id)}>
+                      + Код 1M
+                    </button>
+                    <button type="button" className="cad-chip" onClick={() => props.onAddDeviceBrand(selected.id)}>
+                      + Бренд
+                    </button>
+                  </div>
+                  <div className="cad-wires">
+                    {deviceStickers.length === 0 ? (
+                      <p className="sm">На аппарате нет кодов и брендов — добавьте кнопками выше.</p>
+                    ) : (
+                      deviceStickers.map((sticker) => (
+                        <button
+                          key={sticker.id}
+                          type="button"
+                          className="cad-pal-item"
+                          onClick={() => props.onSelectSticker(sticker.id)}
+                        >
+                          <svg
+                            className={sticker.shape === 'code' ? 'cad-sticker-prev cad-sticker-prev--sq' : 'cad-sticker-prev'}
+                            viewBox={
+                              sticker.shape === 'code'
+                                ? '0 0 28 28'
+                                : sticker.category === 'label'
+                                  ? '0 0 204 76'
+                                  : '0 0 60 30'
+                            }
+                          >
+                            <StickerSvgContent sticker={sticker} />
+                          </svg>
+                          <span>
+                            <b>{sticker.title}</b>
+                            <em>{sticker.category}{sticker.code !== undefined ? ` · ${sticker.code.slice(0, 16)}` : ''}</em>
+                          </span>
+                        </button>
+                      ))
+                    )}
+                  </div>
+                </div>
+
+                <div>
+                  <div className="cad-sec" style={{ marginBottom: 6 }}>
+                    Комментарии монтажа <b>{deviceComments.length}</b>
+                  </div>
+                  {props.canComment && (
+                    <div className="cad-block" style={{ marginBottom: 6 }}>
+                      <textarea
+                        value={commentText}
+                        maxLength={1000}
+                        placeholder="Замечание или статус работ по аппарату…"
+                        onChange={(event) => setCommentText(event.target.value)}
+                      />
+                      <button
+                        type="button"
+                        className="btn btn--sm"
+                        disabled={commentText.trim().length === 0}
+                        onClick={() => {
+                          if (commentText.trim().length === 0) return
+                          props.onAddComment(selected.tag, commentText.trim())
+                          setCommentText('')
+                        }}
+                      >
+                        Отправить
+                      </button>
+                    </div>
+                  )}
+                  <div className="cad-wires">
+                    {deviceComments.length === 0 ? (
+                      <p className="sm">Пока нет комментариев по этому аппарату.</p>
+                    ) : (
+                      deviceComments.map((comment) => (
+                        <div key={comment.id} className="cad-wire">
+                          <span>
+                            <i style={{ backgroundColor: 'var(--info)' }} />
+                            {comment.authorEmail ?? 'монтажник'}: {comment.body}
+                          </span>
+                          <time className="xs">{new Date(comment.createdAt).toLocaleDateString('ru-RU')}</time>
+                        </div>
+                      ))
+                    )}
+                  </div>
+                </div>
 
                 {attachedWires.length > 0 && (
                   <div>

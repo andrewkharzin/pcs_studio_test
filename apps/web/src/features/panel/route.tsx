@@ -14,20 +14,25 @@ import {
   removeWire,
   restoreAutoWires,
   shiftDevice,
+  STICKER_TEMPLATES,
   traceConnection,
   updateSticker,
   type PanelSimInput,
   type PanelWire,
+  type ProjectDevice,
+  type ProjectModel,
   type StickerTemplate,
   type WireNet,
 } from '@nocturne/core'
 import { Button, Hint, Kpi, KpiRow, Panel, Tag } from '@nocturne/ui'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useParams, useSearchParams } from 'react-router-dom'
+import { addComment, fetchComments, type ProjectComment } from '@/entities/collab/api'
 import { useProjectAccess } from '@/features/collab/useProjectAccess'
 import { useProject } from '@/features/project/store'
 import { formatMoney } from '@/shared/lib/format'
 import { resolveDeviceFromScan } from '@/shared/lib/scan'
+import { isSupabaseConfigured } from '@/shared/lib/supabase'
 import { CodeScanner } from './CodeScanner'
 import { ConsumersDrawer } from './ConsumersDrawer'
 import { InspectorSidebar } from './InspectorSidebar'
@@ -106,6 +111,21 @@ export function Component() {
   const [scannerOpen, setScannerOpen] = useState(false)
   const [sheetOpen, setSheetOpen] = useState(false)
   const [walkOpen, setWalkOpen] = useState(false)
+  const [comments, setComments] = useState<ProjectComment[]>([])
+
+  // Комментарии монтажников по проекту — показываем в инспекторе аппарата
+  useEffect(() => {
+    if (projectId === undefined || !isSupabaseConfigured) return
+    let cancelled = false
+    fetchComments(projectId)
+      .then((rows) => {
+        if (!cancelled) setComments(rows)
+      })
+      .catch(() => undefined)
+    return () => {
+      cancelled = true
+    }
+  }, [projectId])
   const [traceMode, setTraceMode] = useState(false)
   const [tracePins, setTracePins] = useState<string[]>([])
   const [traceResult, setTraceResult] = useState<{ a: string; b: string; connected: boolean; via: string } | null>(null)
@@ -268,6 +288,30 @@ export function Component() {
       toast('Нет прав на изменение: включён режим просмотра', 'warn')
       return
     }
+    // Бренд-шильд ставим прямо на аппарат (выбранный или вводной), а не поверх щита
+    if (template.category === 'brand') {
+      const device = (selectedId !== null ? model.devices.find((item) => item.id === selectedId) : undefined) ?? model.devices[0]
+      if (device !== undefined) {
+        const anchor = moduleAnchor(device)
+        let id: string | null = null
+        mutate((draft) => {
+          const placed = addSticker(
+            draft,
+            { ...template, deviceTag: device.tag, code: deviceCode(draft.id, device.tag) },
+            Math.round(anchor.x + (anchor.w - 60) / 2),
+            Math.round(anchor.y + 8),
+          )
+          id = placed
+          updateSticker(draft, placed, { onCover: false })
+        })
+        if (id !== null) {
+          setSelectedStickerId(id)
+          setSelectedId(null)
+        }
+        toast(`Бренд на ${device.tag}`, 'ok')
+        return
+      }
+    }
     let id: string | null = null
     mutate((draft) => {
       id = addSticker(draft, template)
@@ -339,6 +383,20 @@ export function Component() {
     let added = 0
     mutate((draft) => {
       added = autoStickers(draft)
+      // Бренд-шильд переносим на вводной аппарат, а не поверх щита
+      const main = draft.devices.find((device) => device.kind === 'main') ?? draft.devices[0]
+      if (main !== undefined) {
+        const anchor = moduleAnchor(main)
+        for (const sticker of draft.panel.stickers) {
+          if (sticker.category === 'brand' && sticker.deviceTag === undefined) {
+            sticker.deviceTag = main.tag
+            sticker.code = deviceCode(draft.id, main.tag)
+            sticker.x = Math.round(anchor.x + (anchor.w - 60) / 2)
+            sticker.y = Math.round(anchor.y + 8)
+            sticker.onCover = false
+          }
+        }
+      }
     })
     toast(added > 0 ? `Добавлено ${added} стикеров по проекту` : 'Все стикеры уже размещены', added > 0 ? 'ok' : 'info')
   }
@@ -359,6 +417,54 @@ export function Component() {
     toast(added > 0 ? `Добавлено ${added} этикеток аппаратов` : 'Этикетки аппаратов уже созданы', added > 0 ? 'ok' : 'info')
   }
 
+  /** Квадратный код 1M на аппарат (идемпотентно) */
+  function placeDeviceCode(draft: ProjectModel, device: ProjectDevice): boolean {
+    if (draft.panel.stickers.some((sticker) => sticker.category === 'code' && sticker.deviceTag === device.tag)) {
+      return false
+    }
+    const anchor = moduleAnchor(device)
+    addSticker(
+      draft,
+      {
+        id: `tpl-code-${device.id}`,
+        category: 'code',
+        shape: 'code',
+        title: device.tag,
+        subtitle: device.rating,
+        icon: 'award',
+        color: '#111418',
+        bg: '#ffffff',
+        deviceTag: device.tag,
+        code: deviceCode(draft.id, device.tag),
+      },
+      anchor.codeX,
+      anchor.codeY,
+    )
+    return true
+  }
+
+  /** Бренд-шильд прямо на корпусе аппарата (не на пластроне) */
+  function placeDeviceBrand(draft: ProjectModel, device: ProjectDevice): boolean {
+    const base =
+      STICKER_TEMPLATES.find((template) => template.category === 'brand' && template.brandKey === draft.panel.brand) ??
+      STICKER_TEMPLATES.find((template) => template.category === 'brand')
+    if (base === undefined) return false
+    const anchor = moduleAnchor(device)
+    const id = addSticker(
+      draft,
+      {
+        ...base,
+        id: `tpl-brand-${device.id}`,
+        deviceTag: device.tag,
+        code: deviceCode(draft.id, device.tag),
+      },
+      Math.round(anchor.x + (anchor.w - 60) / 2),
+      Math.round(anchor.y + 8),
+    )
+    updateSticker(draft, id, { onCover: false })
+    return true
+  }
+
   /** Квадратные коды 1M на каждый аппарат — прямо на схеме щита */
   function handleDeviceCodes() {
     if (!canEdit) {
@@ -371,33 +477,62 @@ export function Component() {
     }
     let added = 0
     mutate((draft) => {
-      const existing = new Set(
-        draft.panel.stickers.filter((sticker) => sticker.category === 'code').map((sticker) => sticker.deviceTag),
-      )
       for (const device of draft.devices) {
-        if (existing.has(device.tag)) continue
-        const anchor = moduleAnchor(device)
-        addSticker(
-          draft,
-          {
-            id: `tpl-code-${device.id}`,
-            category: 'code',
-            shape: 'code',
-            title: device.tag,
-            subtitle: device.rating,
-            icon: 'award',
-            color: '#111418',
-            bg: '#ffffff',
-            deviceTag: device.tag,
-            code: deviceCode(draft.id, device.tag),
-          },
-          anchor.codeX,
-          anchor.codeY,
-        )
-        added += 1
+        if (placeDeviceCode(draft, device)) added += 1
       }
     })
     toast(added > 0 ? `Наложено ${added} кодов аппаратов` : 'Коды аппаратов уже наложены', added > 0 ? 'ok' : 'info')
+  }
+
+  function handleAddDeviceCode(id: string) {
+    if (!canEdit) {
+      toast('Нет прав на изменение: включён режим просмотра', 'warn')
+      return
+    }
+    const device = model.devices.find((item) => item.id === id)
+    if (device === undefined) return
+    let ok = false
+    mutate((draft) => {
+      ok = placeDeviceCode(draft, device)
+    })
+    toast(ok ? `Код ${device.tag} наложен` : `Код ${device.tag} уже есть`, ok ? 'ok' : 'info')
+  }
+
+  function handleAddDeviceBrand(id: string) {
+    if (!canEdit) {
+      toast('Нет прав на изменение: включён режим просмотра', 'warn')
+      return
+    }
+    const device = model.devices.find((item) => item.id === id)
+    if (device === undefined) return
+    mutate((draft) => {
+      placeDeviceBrand(draft, device)
+    })
+    toast(`Бренд на ${device.tag}`, 'ok')
+  }
+
+  function handleAddComment(tag: string, body: string) {
+    if (projectId === undefined || !isSupabaseConfigured) {
+      setComments((prev) => [
+        {
+          id: `local-${Date.now()}`,
+          authorEmail: 'вы',
+          authorRole: null,
+          body,
+          deviceTag: tag,
+          photoPath: null,
+          resolved: false,
+          createdAt: new Date().toISOString(),
+        },
+        ...prev,
+      ])
+      return
+    }
+    void addComment({ projectId, body, deviceTag: tag })
+      .then(() => fetchComments(projectId))
+      .then((rows) => setComments(rows))
+      .then(() => toast('Комментарий отправлен', 'ok'))
+      .catch(() => toast('Не удалось отправить комментарий', 'warn'))
   }
 
   function runTrace(a: string, b: string) {
@@ -820,7 +955,12 @@ export function Component() {
           selected={selectedModule}
           selectedSticker={selectedSticker}
           stickers={panel.stickers}
+          comments={comments}
+          canComment={access.canComment}
           projectId={projectId}
+          onAddDeviceCode={handleAddDeviceCode}
+          onAddDeviceBrand={handleAddDeviceBrand}
+          onAddComment={handleAddComment}
           voltageV={voltageV}
           timerActive={timerActive}
           contactorClosed={contactorClosed}
