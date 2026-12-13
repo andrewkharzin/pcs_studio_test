@@ -16,6 +16,8 @@
     "supabase:start": "supabase start",
     "supabase:stop": "supabase stop",
     "supabase:status": "supabase status",
+    "db:link": "supabase link",
+    "db:push": "supabase db push",
     "db:types": "supabase gen types typescript --local > packages/schema/src/database.generated.ts"
   },
   "devDependencies": {

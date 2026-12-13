@@ -84,3 +84,39 @@
   .dev__bar, .dev__actions, .dev .panel, .dev .hint { display: none !important; }
   .dev-label { box-shadow: none; border: 1px solid #ccc; }
 }
+
+/* Карта щита и прозвонка */
+.devmap { background: #ffffff; border-radius: 12px; padding: 10px; overflow-x: auto; }
+.devmap svg { display: block; min-width: 100%; height: auto; }
+.devmap__node.is-target rect { stroke: #ff6b2c; stroke-width: 2; }
+.devmap__node.is-path rect { stroke: #4fbf8b; stroke-width: 1.8; }
+.devmap__here {
+  fill: #ff6b2c;
+  stroke: #ffffff;
+  stroke-width: 1.5;
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: devmap-pulse 1.3s var(--e) infinite;
+}
+@keyframes devmap-pulse {
+  0%, 100% { opacity: 1; transform: scale(1); }
+  50% { opacity: 0.5; transform: scale(1.45); }
+}
+.devmap__trace {
+  stroke: #4fbf8b;
+  stroke-width: 2.4;
+  stroke-linecap: round;
+  stroke-dasharray: 6 5;
+  animation: devmap-dash 0.8s linear infinite;
+}
+@keyframes devmap-dash { to { stroke-dashoffset: -22; } }
+.devmap__caption { margin: 8px 0 0; font-size: 11px; color: var(--muted); }
+
+.dev-trace { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-top: 10px; }
+.dev-trace .sm { color: var(--ink2); }
+.dev-chain { display: grid; gap: 10px; margin-top: 12px; }
+.dev-chain .fl { margin-bottom: 6px; }
+
+@media (prefers-reduced-motion: reduce) {
+  .devmap__here, .devmap__trace { animation: none; }
+}

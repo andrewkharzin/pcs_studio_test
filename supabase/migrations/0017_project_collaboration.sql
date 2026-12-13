@@ -7,8 +7,17 @@
 -- 5) Realtime-публикация для SDVV и взаимодействия, бакет project-photos.
 
 -- 1. Перечисления -------------------------------------------------------------
-create type core.project_role as enum ('viewer', 'editor', 'installer');
-create type core.proposal_status as enum ('pending', 'approved', 'rejected', 'rolled_back');
+-- Идемпотентно: повторный прогон миграции не падает на существующих типах.
+do $$
+begin
+  if not exists (select 1 from pg_type where typname = 'project_role' and typnamespace = 'core'::regnamespace) then
+    create type core.project_role as enum ('viewer', 'editor', 'installer');
+  end if;
+  if not exists (select 1 from pg_type where typname = 'proposal_status' and typnamespace = 'core'::regnamespace) then
+    create type core.proposal_status as enum ('pending', 'approved', 'rejected', 'rolled_back');
+  end if;
+end;
+$$;
 
 comment on type core.project_role is
   'Роль приглашённого: viewer — только просмотр, editor — правки с утверждением, '

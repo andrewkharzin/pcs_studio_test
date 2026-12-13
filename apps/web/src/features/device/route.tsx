@@ -1,12 +1,16 @@
 import {
   buildModel,
+  buildPanel,
   code128,
+  DEFAULT_PANEL_SIM,
   DEVICE_KIND_META,
   deviceCodeUrl,
   findDeviceByCode,
   parseDeviceCode,
+  powerChain,
   projectIdFromKey,
   renderCode128SVG,
+  traceConnection,
 } from '@nocturne/core'
 import type { DeviceInstallStatus } from '@nocturne/schema'
 import { Button, Hint, Panel, Tag } from '@nocturne/ui'
@@ -33,6 +37,8 @@ import { useProjectAccess } from '@/features/collab/useProjectAccess'
 import { useSddvModel } from '@/features/sddv/useSddvModel'
 import { renderQrSVG } from '@/shared/lib/qr'
 import { isSupabaseConfigured } from '@/shared/lib/supabase'
+import { CodeScanner } from '@/features/panel/CodeScanner'
+import { DeviceMap } from './DeviceMap'
 import './device.css'
 
 const STATUS_FLOW: ReadonlyArray<{ status: DeviceInstallStatus; label: string }> = [
@@ -60,9 +66,24 @@ function DeviceScreen() {
   const projectId = parsed === null ? undefined : projectIdFromKey(parsed.projectKey)
   const { model, loading, error } = useSddvModel(projectId)
   const { access } = useProjectAccess(projectId ?? null)
+  const [probeId, setProbeId] = useState<string | null>(null)
+  const [scanSecond, setScanSecond] = useState(false)
 
   const device = useMemo(() => (model === null ? null : findDeviceByCode(model, code)), [model, code])
   const derived = useMemo(() => (model === null ? null : buildModel(model)), [model])
+  const panel = useMemo(
+    () => (model === null || derived === null ? null : buildPanel(model, derived, DEFAULT_PANEL_SIM)),
+    [model, derived],
+  )
+  const chain = useMemo(
+    () => (panel === null || device === null ? null : powerChain(panel, device.id)),
+    [panel, device],
+  )
+  const probe = probeId !== null && probeId !== device?.id ? probeId : null
+  const trace = useMemo(
+    () => (panel === null || device === null || probe === null ? null : traceConnection(panel, device.id, probe)),
+    [panel, device, probe],
+  )
   const circuit = device?.circuitId != null ? model?.circuits.find((c) => c.id === device.circuitId) : undefined
   const calc = device?.circuitId != null ? derived?.circuits.find((c) => c.id === device.circuitId) : undefined
   const room = circuit?.roomId != null ? model?.rooms.find((r) => r.id === circuit.roomId) : undefined
@@ -295,6 +316,90 @@ function DeviceScreen() {
                 </dd>
               </dl>
             </Panel>
+          )}
+
+          {panel !== null && (
+            <Panel
+              title="Карта щита и прозвонка"
+              subtitle="интерактивно"
+              actions={
+                <Button variant="ghost" size="sm" onClick={() => setScanSecond(true)}>
+                  Сканировать соседний
+                </Button>
+              }
+            >
+              <DeviceMap
+                panel={panel}
+                targetId={device.id}
+                tracePath={trace?.path}
+                onPick={(id) => {
+                  if (id !== device.id) setProbeId(id)
+                }}
+              />
+
+              {trace !== null ? (
+                <div className="dev-trace">
+                  <Tag tone={trace.connected ? 'ok' : 'err'}>{trace.connected ? `связь: ${trace.via}` : 'связи нет'}</Tag>
+                  {trace.path.length > 1 && (
+                    <span className="sm">{trace.path.map((id) => panel.byId.get(id)?.tag ?? id).join(' → ')}</span>
+                  )}
+                  <button type="button" className="chip" onClick={() => setProbeId(null)}>
+                    Сбросить
+                  </button>
+                </div>
+              ) : (
+                <p className="sm">Нажмите аппарат на карте или отсканируйте второй код — проверим проектную связь прямо с телефона.</p>
+              )}
+
+              {chain !== null && (
+                <div className="dev-chain">
+                  <div>
+                    <span className="fl">Питается от</span>
+                    <div className="cad-chiprow">
+                      {chain.up.length === 0 ? (
+                        <span className="sm">—</span>
+                      ) : (
+                        chain.up.map((module) => (
+                          <button key={module.id} type="button" className="chip" onClick={() => setProbeId(module.id)}>
+                            {module.tag} · {module.name}
+                          </button>
+                        ))
+                      )}
+                    </div>
+                  </div>
+                  <div>
+                    <span className="fl">Отключится вместе</span>
+                    <div className="cad-chiprow">
+                      {chain.down.length === 0 ? (
+                        <span className="sm">—</span>
+                      ) : (
+                        chain.down.map((module) => (
+                          <button key={module.id} type="button" className="chip" onClick={() => setProbeId(module.id)}>
+                            {module.tag} · {module.name}
+                          </button>
+                        ))
+                      )}
+                    </div>
+                  </div>
+                </div>
+              )}
+            </Panel>
+          )}
+
+          {scanSecond && (
+            <CodeScanner
+              onClose={() => setScanSecond(false)}
+              onDetected={(value) => {
+                setScanSecond(false)
+                const found =
+                  model === null
+                    ? null
+                    : (findDeviceByCode(model, value) ?? model.devices.find((item) => item.tag.toUpperCase() === value.trim().toUpperCase()))
+                if (found !== null && found !== undefined && found.id !== device.id) setProbeId(found.id)
+                else setProblem('Второй аппарат не найден в этом щите')
+              }}
+              hint="Сканируйте второй аппарат для прозвонки связи"
+            />
           )}
 
           <Panel title="Монтаж" subtitle={canTrack ? 'обход' : 'только просмотр'}>

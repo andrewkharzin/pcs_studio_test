@@ -779,6 +779,144 @@ export function buildPanel(
 }
 
 
+/** Граф питания щита: направленные вверх/вниз связи по проводам и группам */
+function buildPowerGraph(panel: PanelDerived): { up: Map<string, Set<string>>; down: Map<string, Set<string>> } {
+  const up = new Map<string, Set<string>>()
+  const down = new Map<string, Set<string>>()
+  const ensure = (map: Map<string, Set<string>>, key: string): Set<string> => {
+    const existing = map.get(key)
+    if (existing !== undefined) return existing
+    const created = new Set<string>()
+    map.set(key, created)
+    return created
+  }
+
+  for (const module of panel.modules) {
+    ensure(up, module.id)
+    ensure(down, module.id)
+    if (module.parentId !== null) {
+      ensure(up, module.id).add(module.parentId)
+      ensure(down, module.parentId).add(module.id)
+    }
+    for (const child of module.children) {
+      ensure(down, module.id).add(child)
+      ensure(up, child).add(module.id)
+    }
+  }
+
+  for (const wire of panel.wires) {
+    if (!panel.byId.has(wire.fromDev) || !panel.byId.has(wire.toDev)) continue
+    ensure(down, wire.fromDev).add(wire.toDev)
+    ensure(up, wire.toDev).add(wire.fromDev)
+  }
+
+  return { up, down }
+}
+
+export interface DevicePowerChain {
+  /** Что питает аппарат (ввод → группа → …) */
+  up: PanelModule[]
+  /** Что отключится вместе с аппаратом */
+  down: PanelModule[]
+  /** Провода, попадающие в оба плеча */
+  wireIds: string[]
+}
+
+/** Трассировка питания: цепочка «откуда» и «что отключится» для аппарата */
+export function powerChain(panel: PanelDerived, id: string): DevicePowerChain {
+  const { up, down } = buildPowerGraph(panel)
+  const walk = (start: string, direction: Map<string, Set<string>>): string[] => {
+    const seen = new Set<string>()
+    const queue = [start]
+    while (queue.length > 0) {
+      const current = queue.shift()
+      if (current === undefined) break
+      for (const next of direction.get(current) ?? []) {
+        if (next !== start && !seen.has(next)) {
+          seen.add(next)
+          queue.push(next)
+        }
+      }
+    }
+    return [...seen]
+  }
+
+  const upIds = walk(id, up)
+  const downIds = walk(id, down)
+  const touched = new Set([...upIds, ...downIds, id])
+  const wireIds = panel.wires
+    .filter((wire) => touched.has(wire.fromDev) && touched.has(wire.toDev))
+    .map((wire) => wire.id)
+
+  const toModules = (ids: string[]): PanelModule[] =>
+    ids.map((item) => panel.byId.get(item)).filter((module): module is PanelModule => module !== undefined)
+
+  return { up: toModules(upIds), down: toModules(downIds), wireIds }
+}
+
+export interface TraceResult {
+  connected: boolean
+  via: string
+  /** Путь по аппаратам (id), включая начальный и конечный */
+  path: string[]
+  wireIds: string[]
+}
+
+/** «Прозвонка»: ищем проектную связь между двумя аппаратами по проводам и группам */
+export function traceConnection(panel: PanelDerived, a: string, b: string): TraceResult {
+  if (a === b) return { connected: true, via: 'тот же аппарат', path: [a], wireIds: [] }
+
+  const { up, down } = buildPowerGraph(panel)
+  const neighbors = (id: string): Set<string> => new Set([...(up.get(id) ?? []), ...(down.get(id) ?? [])])
+
+  const previous = new Map<string, string>()
+  const seen = new Set([a])
+  const queue = [a]
+  while (queue.length > 0) {
+    const current = queue.shift()
+    if (current === undefined) break
+    if (current === b) break
+    for (const next of neighbors(current)) {
+      if (!seen.has(next)) {
+        seen.add(next)
+        previous.set(next, current)
+        queue.push(next)
+      }
+    }
+  }
+
+  if (!seen.has(b)) return { connected: false, via: 'нет связи', path: [], wireIds: [] }
+
+  const path: string[] = []
+  let cursor: string | undefined = b
+  while (cursor !== undefined) {
+    path.unshift(cursor)
+    if (cursor === a) break
+    cursor = previous.get(cursor)
+  }
+
+  const wireIds: string[] = []
+  for (let index = 0; index < path.length - 1; index += 1) {
+    const from = path[index]
+    const to = path[index + 1]
+    for (const wire of panel.wires) {
+      if ((wire.fromDev === from && wire.toDev === to) || (wire.fromDev === to && wire.toDev === from)) {
+        wireIds.push(wire.id)
+      }
+    }
+  }
+
+  const middle = path.length === 3 ? panel.byId.get(path[1] ?? '') : undefined
+  const via =
+    path.length === 2 && wireIds.length > 0
+      ? 'напрямую'
+      : middle !== undefined
+        ? `через ${middle.tag}`
+        : `через ${Math.max(1, path.length - 2)} аппарат(ов)`
+
+  return { connected: true, via, path, wireIds }
+}
+
 /** Пересчитывает rail/slot по порядку реек */
 function reindexDevices(draft: ProjectModel): void {
   draft.panel.rails.forEach((rail, railIdx) => {

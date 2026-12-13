@@ -52,6 +52,8 @@ export interface ProjectAccess {
   projectRole: string | null
   orgRole: string | null
   revision: number
+  /** Причина работы без проектных ролей (не применена миграция 0017 и т.п.) */
+  degraded: string | null
 }
 
 export const NO_PROJECT_ACCESS: ProjectAccess = {
@@ -63,6 +65,7 @@ export const NO_PROJECT_ACCESS: ProjectAccess = {
   projectRole: null,
   orgRole: null,
   revision: 0,
+  degraded: null,
 }
 
 /** Полный доступ — локальный режим без Supabase (маршруты и демо-модель) */
@@ -75,6 +78,7 @@ export const LOCAL_PROJECT_ACCESS: ProjectAccess = {
   projectRole: 'admin',
   orgRole: 'owner',
   revision: 1,
+  degraded: null,
 }
 
 export interface ProjectCollaborator {
@@ -140,6 +144,7 @@ function toAccess(row: ProjectAccessRow | undefined): ProjectAccess {
     projectRole: parseRole(row.project_role),
     orgRole: row.org_role,
     revision: row.revision,
+    degraded: null,
   }
 }
 
@@ -163,7 +168,11 @@ export async function fetchProjectAccess(projectId: string): Promise<ProjectAcce
     // запись, поэтому даём разумные права участника организации.
     if (error.code === '42501') throw error
     console.warn('[collab] my_project_access недоступен — работаем без проектных ролей', error)
-    return { ...LOCAL_PROJECT_ACCESS, projectRole: 'admin' }
+    return {
+      ...LOCAL_PROJECT_ACCESS,
+      projectRole: 'admin',
+      degraded: 'RPC my_project_access недоступен — примените миграцию 0017 (supabase db push).',
+    }
   }
   const rows: ProjectAccessRow[] = Array.isArray(data) ? data : []
   return toAccess(rows[0])

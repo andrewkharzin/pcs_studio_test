@@ -362,7 +362,39 @@ exception when others then
 end $$;
 
 -- ============================================================
--- 6. Итог
+-- 6. Совместная работа (0017) и монтажный обход (0020)
+-- ============================================================
+insert into db_contract_check (check_name, status, detail)
+select 'Функция ' || name,
+       case when to_regprocedure(name) is null then 'FAIL' else 'PASS' end,
+       coalesce(to_regprocedure(name)::text, 'не найдено')
+from (values
+  ('core.my_project_access(uuid)'),
+  ('core.submit_project_proposal(uuid,text,text,jsonb,jsonb,int)'),
+  ('core.add_project_comment(uuid,text,text,text)'),
+  ('core.project_events_list(uuid,int,int)'),
+  ('public.my_project_access(uuid)'),
+  ('public.submit_project_proposal(uuid,text,text,jsonb,jsonb,int)'),
+  ('core.log_device_installation(uuid,text,text,text,text,text)'),
+  ('public.log_device_installation(uuid,text,text,text,text,text)')
+) as t(name);
+
+insert into db_contract_check (check_name, status, detail)
+select 'Объект ' || name,
+       case when to_regclass(name) is null then 'FAIL' else 'PASS' end,
+       coalesce(to_regclass(name)::text, 'не найдено')
+from (values
+  ('core.project_collaborators'),
+  ('core.project_proposals'),
+  ('core.project_comments'),
+  ('core.project_events'),
+  ('core.device_installations'),
+  ('public.project_events'),
+  ('public.device_installations')
+) as t(name);
+
+-- ============================================================
+-- 7. Итог
 -- ============================================================
 select n, status, check_name, detail
   from db_contract_check

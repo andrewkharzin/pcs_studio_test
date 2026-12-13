@@ -14,6 +14,7 @@ import {
   removeWire,
   restoreAutoWires,
   shiftDevice,
+  traceConnection,
   updateSticker,
   type PanelSimInput,
   type PanelWire,
@@ -360,32 +361,12 @@ export function Component() {
     const am = panel.byId.get(a)
     const bm = panel.byId.get(b)
     if (am === undefined || bm === undefined) return
-    const wireIds = new Set<string>()
-    let via = ''
-    for (const wire of panel.wires) {
-      const pair = [wire.fromDev, wire.toDev]
-      if (pair.includes(a) && pair.includes(b)) wireIds.add(wire.id)
-    }
-    if (wireIds.size > 0) {
-      via = 'напрямую'
-    } else if (am.parentId !== null && am.parentId === bm.parentId) {
-      for (const wire of panel.wires) {
-        if ((wire.fromDev === a && wire.toDev === am.parentId) || (wire.fromDev === am.parentId && wire.toDev === a)) wireIds.add(wire.id)
-        if ((wire.fromDev === b && wire.toDev === bm.parentId) || (wire.fromDev === bm.parentId && wire.toDev === b)) wireIds.add(wire.id)
-      }
-      via = `через ${panel.byId.get(am.parentId)?.tag ?? 'группу'}`
-    } else if (am.parentId === b) {
-      for (const wire of panel.wires) if (wire.fromDev === a && wire.toDev === b) wireIds.add(wire.id)
-      via = `${am.tag} в группе ${bm.tag}`
-    } else if (bm.parentId === a) {
-      for (const wire of panel.wires) if (wire.fromDev === b && wire.toDev === a) wireIds.add(wire.id)
-      via = `${bm.tag} в группе ${am.tag}`
-    }
-    setTraceResult({ a: am.tag, b: bm.tag, connected: wireIds.size > 0, via })
-    setTraceWireIds(wireIds)
+    const result = traceConnection(panel, a, b)
+    setTraceResult({ a: am.tag, b: bm.tag, connected: result.connected, via: result.via })
+    setTraceWireIds(new Set(result.wireIds))
     toast(
-      wireIds.size > 0 ? `Прозвонка ${am.tag} ↔ ${bm.tag}: связь есть (${via})` : `${am.tag} и ${bm.tag}: проектной связи нет`,
-      wireIds.size > 0 ? 'ok' : 'warn',
+      result.connected ? `Прозвонка ${am.tag} ↔ ${bm.tag}: связь есть (${result.via})` : `${am.tag} и ${bm.tag}: проектной связи нет`,
+      result.connected ? 'ok' : 'warn',
     )
   }
 
@@ -537,6 +518,12 @@ export function Component() {
             : access.canView
               ? 'Только просмотр: у вашей роли нет прав на изменение щита, стикеров и аппаратов. Обратитесь к администратору проекта.'
               : 'Проект недоступен вашей учётной записи — попросите приглашение.'}
+        </Hint>
+      )}
+
+      {access.degraded !== null && (
+        <Hint tone="warn">
+          {access.degraded} Роли и права считаются полными для участника организации; запись защищена RLS.
         </Hint>
       )}
 

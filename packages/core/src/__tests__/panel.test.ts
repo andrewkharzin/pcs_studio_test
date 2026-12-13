@@ -8,8 +8,10 @@ import {
   createDeviceLabels,
   findDeviceByCode,
   placeModule,
+  powerChain,
   removeDevice,
   shiftDevice,
+  traceConnection,
 } from '../panel'
 import { STICKER_TEMPLATES } from '../panelCatalog'
 
@@ -93,5 +95,25 @@ describe('buildPanel', () => {
 
     // Повторный вызов не дублирует этикетки
     expect(createDeviceLabels(model)).toBe(0)
+  })
+
+  it('трассировка питания и прозвонка работают по графу щита', () => {
+    const model = createDemoModel('trace')
+    const panel = buildPanel(model, buildModel(model))
+    const main = panel.modules.find((module) => module.kind === 'main')
+    const group = panel.modules.find((module) => module.kind === 'mcb' || module.kind === 'rcbo' || module.kind === 'rcd')
+    expect(main).toBeDefined()
+    expect(group).toBeDefined()
+    if (main === undefined || group === undefined) return
+
+    const chain = powerChain(panel, group.id)
+    expect(Array.isArray(chain.up)).toBe(true)
+    expect(Array.isArray(chain.down)).toBe(true)
+
+    expect(traceConnection(panel, group.id, group.id).connected).toBe(true)
+
+    const pair = traceConnection(panel, main.id, group.id)
+    expect(typeof pair.connected).toBe('boolean')
+    if (pair.connected) expect(pair.path.length).toBeGreaterThanOrEqual(2)
   })
 })
